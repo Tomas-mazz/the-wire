@@ -1,6 +1,7 @@
-import { connection } from "next/server";
+import { after, connection } from "next/server";
 import { computeHoldings, type Holding } from "@/domain";
 import { livePairs, type PriceAsset } from "@/market-data";
+import { fillLogos, getLogos } from "@/lib/prices/logos";
 import { getPriceAssets, getPricesForUser, type PriceSnapshot } from "@/lib/prices/service";
 import { toLedger, type Asset, type TransactionRow } from "@/lib/portfolio/data";
 import LiveHoldings, { type LiveHoldingRow } from "./LiveHoldings";
@@ -62,6 +63,10 @@ export default async function HoldingsTable({
 
   const assets = await getPriceAssets(openIds);
   const { prices: initialPrices, renderedAt } = await loadInitialPrices(assets);
+  // Logos for the allocation list (decision 127): the missing ones are looked up
+  // after the response, so this view shows initials and the next one has them.
+  const { logos, missing } = dashboard ? await getLogos(openIds) : { logos: {}, missing: [] };
+  if (missing.length > 0) after(() => fillLogos(missing));
 
   const liveRows: LiveHoldingRow[] = priced.map(({ asset, holding }) => ({
     assetId: asset.id,
@@ -75,6 +80,7 @@ export default async function HoldingsTable({
     income: holding.income.toFixed(),
     fees: holding.fees.toFixed(),
     invested: holding.invested.toFixed(),
+    logoUrl: logos[asset.id] ?? null,
   }));
 
   return (
