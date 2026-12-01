@@ -14,6 +14,10 @@ export interface DonutSlice {
   assetClass: string;
   /** Market value of the holding (only priced, open holdings). */
   value: Dec;
+  /** Current market price, shown beside the share (decision 126). */
+  price?: Dec | null;
+  /** How far the price is above or below the average cost: unrealized / cost basis (0.25 = +25 %). */
+  pnlPct?: Dec | null;
 }
 
 /** Holdings beyond this many are grouped into one "Others" slice. */
@@ -31,6 +35,9 @@ interface Part {
   value: Dec;
   share: Dec;
   color: string;
+  /** Null for "Others", which groups several holdings. */
+  price: Dec | null;
+  pnlPct: Dec | null;
   /** Where the slice starts and how long it is, in % of the circle (drawing only). */
   start: number;
   length: number;
@@ -80,7 +87,15 @@ export default function AllocationDonut({
 
   let start = 0;
   const parts: Part[] = [
-    ...shown.map((s, i) => ({ key: s.assetId, label: s.symbol, name: s.name, value: s.value, color: colors[i] })),
+    ...shown.map((s, i) => ({
+      key: s.assetId,
+      label: s.symbol,
+      name: s.name,
+      value: s.value,
+      color: colors[i],
+      price: s.price ?? null,
+      pnlPct: s.pnlPct ?? null,
+    })),
     ...(rest.length > 0
       ? [{
           key: "others",
@@ -88,6 +103,8 @@ export default function AllocationDonut({
           name: rest.map((s) => s.symbol).join(", "),
           value: rest.reduce((sum, s) => sum.plus(s.value), ZERO),
           color: OTHERS_COLOR,
+          price: null,
+          pnlPct: null,
         }]
       : []),
   ].map((p) => {
@@ -189,7 +206,7 @@ export default function AllocationDonut({
                   onFocus={() => setActive(p.key)}
                   onBlur={() => setActive(null)}
                   onClick={() => toggle(p.key)}
-                  className={`grid w-full grid-cols-[12px_56px_1fr_64px] items-center gap-3 rounded-lg px-2 py-1.5 text-left text-sm transition-opacity duration-200 ${
+                  className={`grid w-full grid-cols-[12px_48px_1fr_auto_auto] items-center gap-x-3 rounded-lg px-2 py-1.5 text-left text-sm transition-opacity duration-200 ${
                     active && !on ? "opacity-45" : ""
                   } ${on && selected === p.key ? "bg-surface-hover" : ""}`}
                 >
@@ -201,7 +218,23 @@ export default function AllocationDonut({
                       style={{ width: `${p.length}%`, background: p.color }}
                     />
                   </span>
-                  <span className="text-right font-mono text-fg">{formatPercent(p.share, locale)}</span>
+                  {/* Share of the portfolio, with the money held below (decision 126). */}
+                  <span className="text-right font-mono leading-tight">
+                    <span className="block text-fg">{formatPercent(p.share, locale)}</span>
+                    <span className="block text-xs text-muted">
+                      <Private>{formatUsd(p.value, locale)}</Private>
+                    </span>
+                  </span>
+                  {/* Market price, with how far it is above or below the average cost (▲/▼, never color alone). */}
+                  <span className="min-w-[4.5rem] text-right font-mono leading-tight">
+                    {p.price && <span className="block text-fg">{formatUsd(p.price, locale)}</span>}
+                    {p.pnlPct && (
+                      <span className={`block text-xs ${p.pnlPct.isNegative() ? "text-down" : p.pnlPct.isZero() ? "text-muted" : "text-up"}`}>
+                        {p.pnlPct.isZero() ? "" : p.pnlPct.isNegative() ? "▼ −" : "▲ +"}
+                        {formatPercent(p.pnlPct, locale)}
+                      </span>
+                    )}
+                  </span>
                 </button>
               </li>
             );

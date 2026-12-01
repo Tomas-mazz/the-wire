@@ -184,6 +184,8 @@ export default function LiveHoldings({ rows, initialPrices, livePairs, renderedA
                   name: v.row.name,
                   assetClass: v.row.assetClass,
                   value: v.position.marketValue!,
+                  price: v.position.lastPrice,
+                  pnlPct: v.position.unrealizedPct,
                 }))}
             />
           </div>

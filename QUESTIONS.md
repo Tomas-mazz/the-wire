@@ -277,3 +277,5 @@ The portfolio grows into a full investment tracker (a ledger, not a broker: no o
     → Answer: Yes, the footer is on every page, signed in or not, and /legal is public (decided 2026-11-25).
 125. Who do people contact to delete their account?
     → Answer: tomasmazzucco11@gmail.com, published on /legal. A "Delete account" button in Settings can come later (decided 2026-11-25).
+126. What does each row of the allocation list show?
+    → Answer: The holding's share of the section with the money held below it ("Hide amounts" masks it), and the current market price with how far it is above or below the average cost below it (▲ green / ▼ red). "Others" groups several holdings, so it shows only its share and money (decided 2026-12-01).
