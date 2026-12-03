@@ -14,7 +14,8 @@ const SECONDS_PER_ENTRY = 4;
 /**
  * Market tape at the bottom of the portfolio pages (decision 130): large US
  * stocks and the largest coins, with price and today's change, moving right
- * to left. It sticks to the bottom of the screen and settles above the site
+ * to left, as wide as the page content with faded ends. It sticks to the
+ * bottom of the screen and settles above the site
  * footer at the end of the page. Hovering pauses it; with "reduce motion" it
  * stands still and scrolls by hand. Not tied to the user's holdings.
  */
@@ -49,21 +50,26 @@ export default function MarketTape() {
   if (hidden) return null;
 
   return (
-    <section
-      aria-label={t("label")}
-      className="group sticky bottom-0 z-20 h-10 overflow-hidden border-t border-line bg-bg/90 backdrop-blur-md motion-reduce:overflow-x-auto"
-    >
-      {quotes && (
-        // The list is written twice and moved by half its width, so it loops without a jump.
-        <div
-          className="flex h-full w-max animate-ticker items-center group-hover:[animation-play-state:paused] motion-reduce:animate-none"
-          style={{ animationDuration: `${quotes.length * SECONDS_PER_ENTRY}s` }}
-        >
-          <TapeList quotes={quotes} />
-          <TapeList quotes={quotes} copy />
-        </div>
-      )}
-    </section>
+    // As wide as the page content (decision 130). The outer strip lets clicks through to the page.
+    <div className="pointer-events-none sticky bottom-0 z-20 mx-auto w-full max-w-[1200px] px-4 pb-3 sm:px-6">
+      <section
+        aria-label={t("label")}
+        // overflow-hidden + contain-paint: the moving list never widens the page.
+        // The mask fades the prices in and out at both ends.
+        className="group pointer-events-auto h-10 overflow-hidden rounded-xl border border-line bg-bg/90 backdrop-blur-md [contain:paint] [mask-image:linear-gradient(90deg,transparent,#000_6%,#000_94%,transparent)] motion-reduce:overflow-x-auto motion-reduce:[mask-image:none]"
+      >
+        {quotes && (
+          // The list is written twice and moved by half its width, so it loops without a jump.
+          <div
+            className="flex h-full w-max animate-ticker items-center group-hover:[animation-play-state:paused] motion-reduce:animate-none"
+            style={{ animationDuration: `${quotes.length * SECONDS_PER_ENTRY}s` }}
+          >
+            <TapeList quotes={quotes} />
+            <TapeList quotes={quotes} copy />
+          </div>
+        )}
+      </section>
+    </div>
   );
 }
 
