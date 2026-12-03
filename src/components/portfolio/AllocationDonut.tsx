@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { toDec, ZERO, type Dec } from "@/domain";
-import { formatPercent, formatUsd, formatUsdCompact } from "@/lib/format";
+import { formatPercent, formatQuantity, formatUsd, formatUsdCompact } from "@/lib/format";
 import AssetLogo from "./AssetLogo";
 import { brandColors, OTHERS_COLOR } from "./brandColors";
 import Private from "./Private";
@@ -21,6 +21,8 @@ export interface DonutSlice {
   dayChangePct?: string | null;
   /** Logo URL, or null to show the initial (decision 127). */
   logoUrl?: string | null;
+  /** How much is held, shown beside the money (decision 131). */
+  quantity?: Dec | null;
 }
 
 /** Holdings beyond this many are grouped into one "Others" slice. */
@@ -42,6 +44,8 @@ interface Part {
   price: Dec | null;
   dayChangePct: string | null;
   logoUrl: string | null;
+  /** Null for "Others", which mixes different assets. */
+  quantity: Dec | null;
   /** Where the slice starts and how long it is, in % of the circle (drawing only). */
   start: number;
   length: number;
@@ -100,6 +104,7 @@ export default function AllocationDonut({
       price: s.price ?? null,
       dayChangePct: s.dayChangePct ?? null,
       logoUrl: s.logoUrl ?? null,
+      quantity: s.quantity ?? null,
     })),
     ...(rest.length > 0
       ? [{
@@ -111,6 +116,7 @@ export default function AllocationDonut({
           price: null,
           dayChangePct: null,
           logoUrl: null,
+          quantity: null,
         }]
       : []),
   ].map((p) => {
@@ -227,7 +233,7 @@ export default function AllocationDonut({
                       active && !on ? "opacity-45" : ""
                     } ${on && selected === p.key ? "bg-surface-hover" : ""}`}
                   >
-                    {/* Asset: logo (or initial), symbol and the money held below. */}
+                    {/* Asset: logo (or initial), symbol, and the money and quantity held below (decision 131). */}
                     <span className="flex min-w-0 items-center gap-2.5">
                       <AssetLogo url={p.logoUrl} label={p.label} color={p.color} />
                       <span className="min-w-0 leading-tight">
@@ -235,6 +241,13 @@ export default function AllocationDonut({
                         <span className="block truncate font-mono text-xs text-muted">
                           <Private>{formatUsd(p.value, locale)}</Private>
                         </span>
+                        {p.quantity && (
+                          <span className="block truncate font-mono text-xs text-muted">
+                            <Private>
+                              {formatQuantity(p.quantity, locale)} {p.label}
+                            </Private>
+                          </span>
+                        )}
                       </span>
                     </span>
                     {/* Price, with today's change below (▲/▼, never color alone). */}

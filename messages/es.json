@@ -455,7 +455,8 @@
       "order": "El mejor día primero · cripto en 24 h",
       "previous": "Ver anteriores",
       "next": "Ver más",
-      "today": "hoy"
+      "today": "hoy",
+      "held": "Tienes"
     },
     "tape": {
       "label": "Precios del mercado"
