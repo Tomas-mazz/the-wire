@@ -238,17 +238,16 @@ export default function AllocationDonut({
                       <AssetLogo url={p.logoUrl} label={p.label} color={p.color} />
                       <span className="min-w-0 leading-tight">
                         <span className="block truncate font-mono font-semibold text-fg">{p.label}</span>
-                        <span className="flex flex-wrap gap-x-1 font-mono text-xs text-muted">
+                        <span className="block truncate font-mono text-xs text-muted">
                           <Private>{formatUsd(p.value, locale)}</Private>
-                          {p.quantity && (
-                            <span className="whitespace-nowrap">
-                              ·{" "}
-                              <Private>
-                                {formatQuantity(p.quantity, locale)} {p.label}
-                              </Private>
-                            </span>
-                          )}
                         </span>
+                        {p.quantity && (
+                          <span className="block truncate font-mono text-xs text-muted">
+                            <Private>
+                              {formatQuantity(p.quantity, locale)} {p.label}
+                            </Private>
+                          </span>
+                        )}
                       </span>
                     </span>
                     {/* Price, with today's change below (▲/▼, never color alone). */}
