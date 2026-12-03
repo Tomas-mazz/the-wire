@@ -13,6 +13,7 @@ import PerformanceChart from "./PerformanceChart";
 import Private from "./Private";
 import ShareSummary from "./ShareSummary";
 import SummaryCards, { type DashboardInfo, type Mode, type ValuedRow } from "./SummaryCards";
+import TopMovers from "./TopMovers";
 import { useLivePrices } from "./useLivePrices";
 import { tdNumber, th } from "./styles";
 
@@ -192,6 +193,19 @@ export default function LiveHoldings({ rows, initialPrices, livePairs, renderedA
                 }))}
             />
           </div>
+          {/* Today's best and worst first, below the chart (decision 128). */}
+          <TopMovers
+            section={dashboard.section}
+            items={open.map((v) => ({
+              assetId: v.row.assetId,
+              symbol: v.row.symbol,
+              name: v.row.name,
+              assetClass: v.row.assetClass,
+              logoUrl: v.row.logoUrl ?? null,
+              price: v.position.lastPrice,
+              dayChangePct: v.price?.dayChangePct ?? null,
+            }))}
+          />
         </div>
       )}
       {heading}

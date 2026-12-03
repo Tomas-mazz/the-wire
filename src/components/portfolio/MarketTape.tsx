@@ -1,0 +1,92 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
+import { toDec } from "@/domain";
+import { formatPercent, formatUsd } from "@/lib/format";
+import type { TapeQuote } from "@/market-data/tape";
+
+/** The tape asks for new prices this often (the server keeps them a minute). */
+const REFRESH_MS = 60_000;
+/** Seconds each entry takes to cross, so the speed stays the same however many there are. */
+const SECONDS_PER_ENTRY = 4;
+
+/**
+ * Market tape at the bottom of the portfolio pages (decision 130): large US
+ * stocks and the largest coins, with price and today's change, moving right
+ * to left. It sticks to the bottom of the screen and settles above the site
+ * footer at the end of the page. Hovering pauses it; with "reduce motion" it
+ * stands still and scrolls by hand. Not tied to the user's holdings.
+ */
+export default function MarketTape() {
+  const t = useTranslations("Portfolio.tape");
+  const [quotes, setQuotes] = useState<TapeQuote[] | null>(null);
+  const [hidden, setHidden] = useState(false);
+
+  useEffect(() => {
+    let stopped = false;
+    async function load() {
+      if (document.hidden || stopped) return;
+      try {
+        const response = await fetch("/api/market-tape", { cache: "no-store" });
+        if (response.status === 401) {
+          stopped = true;
+          setHidden(true);
+          return;
+        }
+        if (!response.ok) return;
+        const body = (await response.json()) as { quotes: TapeQuote[] };
+        if (body.quotes.length > 0) setQuotes(body.quotes);
+      } catch {
+        // Offline: keep the last tape.
+      }
+    }
+    void load();
+    const timer = setInterval(load, REFRESH_MS);
+    return () => clearInterval(timer);
+  }, []);
+
+  if (hidden) return null;
+
+  return (
+    <section
+      aria-label={t("label")}
+      className="group sticky bottom-0 z-20 h-10 overflow-hidden border-t border-line bg-bg/90 backdrop-blur-md motion-reduce:overflow-x-auto"
+    >
+      {quotes && (
+        // The list is written twice and moved by half its width, so it loops without a jump.
+        <div
+          className="flex h-full w-max animate-ticker items-center group-hover:[animation-play-state:paused] motion-reduce:animate-none"
+          style={{ animationDuration: `${quotes.length * SECONDS_PER_ENTRY}s` }}
+        >
+          <TapeList quotes={quotes} />
+          <TapeList quotes={quotes} copy />
+        </div>
+      )}
+    </section>
+  );
+}
+
+function TapeList({ quotes, copy = false }: { quotes: TapeQuote[]; copy?: boolean }) {
+  const locale = useLocale();
+  return (
+    <ul className={`flex shrink-0 items-center ${copy ? "motion-reduce:hidden" : ""}`} aria-hidden={copy || undefined}>
+      {quotes.map((q) => {
+        const change = q.dayChangePct === null ? null : toDec(q.dayChangePct);
+        const tone = change === null || change.isZero() ? "text-muted" : change.isPositive() ? "text-up" : "text-down";
+        return (
+          <li key={`${q.kind}:${q.symbol}`} className="flex items-center gap-2 px-4 font-mono text-xs whitespace-nowrap">
+            <span className="font-semibold text-fg">{q.symbol}</span>
+            <span className="text-body">{formatUsd(q.price, locale)}</span>
+            {change !== null && (
+              <span className={tone}>
+                {change.isNegative() ? "▼ −" : "▲ +"}
+                {formatPercent(change.div(100), locale)}
+              </span>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}

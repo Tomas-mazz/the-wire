@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { toDec, ZERO, type Dec } from "@/domain";
 import { formatPercent, formatUsd, formatUsdCompact } from "@/lib/format";
+import AssetLogo from "./AssetLogo";
 import { brandColors, OTHERS_COLOR } from "./brandColors";
 import Private from "./Private";
 
@@ -266,38 +267,5 @@ export default function AllocationDonut({
         </div>
       </div>
     </section>
-  );
-}
-
-/**
- * A holding's logo in a circle; without one (not looked up yet, none found,
- * or the image fails to load) the symbol's initial in its slice color.
- */
-function AssetLogo({ url, label, color }: { url: string | null; label: string; color: string }) {
-  const [broken, setBroken] = useState(false);
-  if (url && !broken) {
-    return (
-      // A plain <img>: tiny remote logos from CoinGecko and Finnhub need no image optimization.
-      // eslint-disable-next-line @next/next/no-img-element
-      <img
-        src={url}
-        alt=""
-        width={28}
-        height={28}
-        loading="lazy"
-        referrerPolicy="no-referrer"
-        onError={() => setBroken(true)}
-        className="size-7 shrink-0 rounded-full bg-white/5 object-contain"
-      />
-    );
-  }
-  return (
-    <span
-      aria-hidden="true"
-      className="flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-bold text-bg"
-      style={{ background: color }}
-    >
-      {label.charAt(0).toUpperCase()}
-    </span>
   );
 }

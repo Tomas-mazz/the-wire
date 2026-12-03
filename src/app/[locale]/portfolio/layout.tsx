@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { Plus } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import Header from "@/components/Header";
+import MarketTape from "@/components/portfolio/MarketTape";
 import PortfolioTabs, { TabList } from "@/components/portfolio/PortfolioTabs";
 import PrivacyToggle from "@/components/portfolio/PrivacyToggle";
 import { primaryButton } from "@/components/portfolio/styles";
@@ -44,6 +45,8 @@ export default async function PortfolioLayout({ children }: LayoutProps<"/[local
         <h1 className="sr-only">{t("heading")}</h1>
         {children}
       </main>
+      {/* Market prices moving along the bottom of the screen (decision 130). */}
+      <MarketTape />
     </>
   );
 }
