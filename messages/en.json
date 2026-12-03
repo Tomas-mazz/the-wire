@@ -168,7 +168,10 @@
         "empty": "The chart appears after your first full day with prices.",
         "missing": "No price history for {assets}: left out of the line.",
         "label": "Value from {from} to {to}"
-      }
+      },
+      "listAsset": "Asset",
+      "listPrice": "Price",
+      "listAllocation": "Allocation"
     },
     "holdings": {
       "asset": "Asset",

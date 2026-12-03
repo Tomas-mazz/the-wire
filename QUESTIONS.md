@@ -277,3 +277,7 @@ The portfolio grows into a full investment tracker (a ledger, not a broker: no o
     → Answer: Yes, the footer is on every page, signed in or not, and /legal is public (decided 2026-11-25).
 125. Who do people contact to delete their account?
     → Answer: tomasmazzucco11@gmail.com, published on /legal. A "Delete account" button in Settings can come later (decided 2026-11-25).
+126. What does each row of the allocation list show?
+    → Answer: Like a market table with three columns under a header row (Asset · Price · Allocation): the logo and symbol with the money held below it ("Hide amounts" masks it); the current price with today's change below it (▲ green / ▼ red); and the share of the section with a bar below it in the slice's color. "Others" groups several holdings, so it has no price (decided 2026-12-01).
+127. Where do the logos come from?
+    → Answer: CoinGecko's coin images for crypto and Finnhub's company logos for stocks, saved once per asset in the database and shared by everyone. Assets without a logo (ETFs, for example) show their initial in their color. Missing logos are looked up after the page loads, so they appear from the next visit (decided 2026-12-01).

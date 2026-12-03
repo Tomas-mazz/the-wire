@@ -29,6 +29,8 @@ export interface LiveHoldingRow {
   income: string;
   fees: string;
   invested: string;
+  /** Logo for the allocation list, or null to show the initial (decision 127). */
+  logoUrl?: string | null;
 }
 
 interface Props {
@@ -184,6 +186,9 @@ export default function LiveHoldings({ rows, initialPrices, livePairs, renderedA
                   name: v.row.name,
                   assetClass: v.row.assetClass,
                   value: v.position.marketValue!,
+                  price: v.position.lastPrice,
+                  dayChangePct: v.price?.dayChangePct ?? null,
+                  logoUrl: v.row.logoUrl ?? null,
                 }))}
             />
           </div>

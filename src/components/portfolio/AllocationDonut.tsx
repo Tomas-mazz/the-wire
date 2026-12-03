@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { ZERO, type Dec } from "@/domain";
+import { toDec, ZERO, type Dec } from "@/domain";
 import { formatPercent, formatUsd, formatUsdCompact } from "@/lib/format";
 import { brandColors, OTHERS_COLOR } from "./brandColors";
 import Private from "./Private";
@@ -14,6 +14,12 @@ export interface DonutSlice {
   assetClass: string;
   /** Market value of the holding (only priced, open holdings). */
   value: Dec;
+  /** Current market price (decision 126). */
+  price?: Dec | null;
+  /** Today's price change in percent as the provider reports it (1.5 = +1.5 %), or null. */
+  dayChangePct?: string | null;
+  /** Logo URL, or null to show the initial (decision 127). */
+  logoUrl?: string | null;
 }
 
 /** Holdings beyond this many are grouped into one "Others" slice. */
@@ -31,6 +37,10 @@ interface Part {
   value: Dec;
   share: Dec;
   color: string;
+  /** Null for "Others", which groups several holdings. */
+  price: Dec | null;
+  dayChangePct: string | null;
+  logoUrl: string | null;
   /** Where the slice starts and how long it is, in % of the circle (drawing only). */
   start: number;
   length: number;
@@ -80,7 +90,16 @@ export default function AllocationDonut({
 
   let start = 0;
   const parts: Part[] = [
-    ...shown.map((s, i) => ({ key: s.assetId, label: s.symbol, name: s.name, value: s.value, color: colors[i] })),
+    ...shown.map((s, i) => ({
+      key: s.assetId,
+      label: s.symbol,
+      name: s.name,
+      value: s.value,
+      color: colors[i],
+      price: s.price ?? null,
+      dayChangePct: s.dayChangePct ?? null,
+      logoUrl: s.logoUrl ?? null,
+    })),
     ...(rest.length > 0
       ? [{
           key: "others",
@@ -88,6 +107,9 @@ export default function AllocationDonut({
           name: rest.map((s) => s.symbol).join(", "),
           value: rest.reduce((sum, s) => sum.plus(s.value), ZERO),
           color: OTHERS_COLOR,
+          price: null,
+          dayChangePct: null,
+          logoUrl: null,
         }]
       : []),
   ].map((p) => {
@@ -176,38 +198,106 @@ export default function AllocationDonut({
           )}
         </div>
 
-        <ul className="grid w-full min-w-0 gap-1" onMouseLeave={() => setActive(null)}>
-          {parts.map((p) => {
-            const on = active === p.key;
-            return (
-              <li key={p.key}>
-                <button
-                  type="button"
-                  title={p.name}
-                  aria-pressed={on}
-                  onMouseEnter={() => setActive(p.key)}
-                  onFocus={() => setActive(p.key)}
-                  onBlur={() => setActive(null)}
-                  onClick={() => toggle(p.key)}
-                  className={`grid w-full grid-cols-[12px_56px_1fr_64px] items-center gap-3 rounded-lg px-2 py-1.5 text-left text-sm transition-opacity duration-200 ${
-                    active && !on ? "opacity-45" : ""
-                  } ${on && selected === p.key ? "bg-surface-hover" : ""}`}
-                >
-                  <span className="size-3 rounded-full" style={{ background: p.color }} aria-hidden="true" />
-                  <span className="truncate font-mono font-semibold text-accent">{p.label}</span>
-                  <span className="h-2 overflow-hidden rounded-full bg-line/50" aria-hidden="true">
-                    <span
-                      className="block h-full min-w-1.5 rounded-full"
-                      style={{ width: `${p.length}%`, background: p.color }}
-                    />
-                  </span>
-                  <span className="text-right font-mono text-fg">{formatPercent(p.share, locale)}</span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+        {/* List like a market table (decisions 126–127): asset · price · allocation. */}
+        <div className="w-full min-w-0">
+          <div
+            aria-hidden="true"
+            className="grid grid-cols-[minmax(0,1fr)_auto_5.5rem] gap-x-3 px-2 pb-2 text-[11px] font-medium tracking-wide text-muted uppercase"
+          >
+            <span>{t("listAsset")}</span>
+            <span className="text-right">{t("listPrice")}</span>
+            <span className="text-right">{t("listAllocation")}</span>
+          </div>
+          <ul className="grid gap-0.5" onMouseLeave={() => setActive(null)}>
+            {parts.map((p) => {
+              const on = active === p.key;
+              const day = p.dayChangePct === null ? null : toDec(p.dayChangePct);
+              return (
+                <li key={p.key}>
+                  <button
+                    type="button"
+                    title={p.name}
+                    aria-pressed={on}
+                    onMouseEnter={() => setActive(p.key)}
+                    onFocus={() => setActive(p.key)}
+                    onBlur={() => setActive(null)}
+                    onClick={() => toggle(p.key)}
+                    className={`grid w-full grid-cols-[minmax(0,1fr)_auto_5.5rem] items-center gap-x-3 rounded-lg px-2 py-2 text-left text-sm transition-opacity duration-200 ${
+                      active && !on ? "opacity-45" : ""
+                    } ${on && selected === p.key ? "bg-surface-hover" : ""}`}
+                  >
+                    {/* Asset: logo (or initial), symbol and the money held below. */}
+                    <span className="flex min-w-0 items-center gap-2.5">
+                      <AssetLogo url={p.logoUrl} label={p.label} color={p.color} />
+                      <span className="min-w-0 leading-tight">
+                        <span className="block truncate font-mono font-semibold text-fg">{p.label}</span>
+                        <span className="block truncate font-mono text-xs text-muted">
+                          <Private>{formatUsd(p.value, locale)}</Private>
+                        </span>
+                      </span>
+                    </span>
+                    {/* Price, with today's change below (▲/▼, never color alone). */}
+                    <span className="text-right font-mono leading-tight">
+                      <span className="block text-fg">{p.price ? formatUsd(p.price, locale) : ""}</span>
+                      {day && (
+                        <span
+                          className={`block text-xs ${day.isNegative() ? "text-down" : day.isZero() ? "text-muted" : "text-up"}`}
+                        >
+                          {day.isZero() ? "" : day.isNegative() ? "▼ " : "▲ "}
+                          {formatPercent(day.div(100), locale)}
+                        </span>
+                      )}
+                    </span>
+                    {/* Allocation: share of the section with its bar below, in the slice's color. */}
+                    <span className="leading-tight">
+                      <span className="block text-right font-mono text-fg">{formatPercent(p.share, locale)}</span>
+                      <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-line/50" aria-hidden="true">
+                        <span
+                          className="block h-full min-w-1.5 rounded-full"
+                          style={{ width: `${p.length}%`, background: p.color }}
+                        />
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
       </div>
     </section>
+  );
+}
+
+/**
+ * A holding's logo in a circle; without one (not looked up yet, none found,
+ * or the image fails to load) the symbol's initial in its slice color.
+ */
+function AssetLogo({ url, label, color }: { url: string | null; label: string; color: string }) {
+  const [broken, setBroken] = useState(false);
+  if (url && !broken) {
+    return (
+      // A plain <img>: tiny remote logos from CoinGecko and Finnhub need no image optimization.
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={url}
+        alt=""
+        width={28}
+        height={28}
+        loading="lazy"
+        referrerPolicy="no-referrer"
+        onError={() => setBroken(true)}
+        className="size-7 shrink-0 rounded-full bg-white/5 object-contain"
+      />
+    );
+  }
+  return (
+    <span
+      aria-hidden="true"
+      className="flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-bold text-bg"
+      style={{ background: color }}
+    >
+      {label.charAt(0).toUpperCase()}
+    </span>
   );
 }

@@ -168,7 +168,10 @@
         "empty": "El gráfico aparece tras tu primer día completo con precios.",
         "missing": "Sin historial de precios para {assets}: no entran en la línea.",
         "label": "Valor desde el {from} hasta el {to}"
-      }
+      },
+      "listAsset": "Activo",
+      "listPrice": "Precio",
+      "listAllocation": "Asignación"
     },
     "holdings": {
       "asset": "Activo",
