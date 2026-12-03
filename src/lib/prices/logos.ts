@@ -11,7 +11,9 @@ import { createClient } from "@/lib/supabase/server";
  * has (an initial stands in for the rest); the missing ones are looked up
  * after the response (`after()` in HoldingsTable), so the next view has them.
  * Until the migration is applied (when merged to `main`) the column doesn't
- * exist and logos are kept in this server's memory instead.
+ * exist: logos are then looked up during the render and kept in this
+ * server's memory (on `globalThis`, which survives dev reloads; an
+ * `after()` lookup could land in a module copy the next render never reads).
  */
 
 export interface LogoAsset {
@@ -25,7 +27,7 @@ export interface LogoAsset {
 const MAX_LOOKUPS = 20;
 
 /** Fallback while the column doesn't exist: asset id → url, or "" for none. */
-const memory = new Map<string, string>();
+const memory: Map<string, string> = ((globalThis as { __wireLogos?: Map<string, string> }).__wireLogos ??= new Map());
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- rows from the untyped Supabase client */
 function toLogoAsset(row: any): LogoAsset {
@@ -77,7 +79,14 @@ export async function getLogos(
     if (known === undefined) missing.push(toLogoAsset(row));
     else if (known) logos[row.id] = known;
   }
-  return { logos, missing };
+  if (missing.length > 0) {
+    try {
+      Object.assign(logos, await fillLogos(missing));
+    } catch (error) {
+      console.warn(`[logos] lookup failed: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+  return { logos, missing: [] };
 }
 
 /** A CoinGecko id for coins added without one: the biggest coin with exactly that symbol. */
@@ -90,10 +99,10 @@ async function coingeckoId(asset: LogoAsset, apiKey: string | undefined): Promis
 /**
  * Finds logos for assets not looked up yet and saves them ("" when there is
  * none, so they aren't asked again; network failures are not saved, so they
- * are retried). Meant to run inside `after()`: it uses only the secret-key
- * client and the providers, never the request's cookies.
+ * are retried). Returns the logos found. Safe inside `after()`: it uses only
+ * the secret-key client and the providers, never the request's cookies.
  */
-export async function fillLogos(assets: readonly LogoAsset[]): Promise<void> {
+export async function fillLogos(assets: readonly LogoAsset[]): Promise<Record<string, string>> {
   const batch = assets.slice(0, MAX_LOOKUPS);
   const found = new Map<string, string>(batch.map((a) => [a.id, ""]));
   const failed = new Set<string>();
@@ -153,4 +162,5 @@ export async function fillLogos(assets: readonly LogoAsset[]): Promise<void> {
     if (firstError) console.warn(`[logos] could not save logos, using memory: ${firstError.message}`);
   }
   if (!saved) for (const [id, url] of results) memory.set(id, url);
+  return Object.fromEntries(results.filter(([, url]) => url));
 }
