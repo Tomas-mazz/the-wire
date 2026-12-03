@@ -190,6 +190,7 @@ export default function LiveHoldings({ rows, initialPrices, livePairs, renderedA
                   price: v.position.lastPrice,
                   dayChangePct: v.price?.dayChangePct ?? null,
                   logoUrl: v.row.logoUrl ?? null,
+                  quantity: v.position.quantity,
                 }))}
             />
           </div>
@@ -204,6 +205,7 @@ export default function LiveHoldings({ rows, initialPrices, livePairs, renderedA
               logoUrl: v.row.logoUrl ?? null,
               price: v.position.lastPrice,
               dayChangePct: v.price?.dayChangePct ?? null,
+              quantity: v.position.quantity,
             }))}
           />
         </div>

@@ -4,11 +4,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDownRight, ArrowUpRight, ChevronLeft, ChevronRight } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { toDec, type Dec } from "@/domain";
-import { formatPercent, formatUsd } from "@/lib/format";
+import { formatPercent, formatQuantity, formatUsd } from "@/lib/format";
 import type { IntradayPoint } from "@/market-data/intraday";
 import AssetLogo from "./AssetLogo";
 import { brandColors } from "./brandColors";
 import { referencePrice, sortByDayChange, sparkline } from "./movers";
+import Private from "./Private";
 import type { Section } from "./SummaryCards";
 
 export interface MoverItem {
@@ -21,6 +22,8 @@ export interface MoverItem {
   price: Dec | null;
   /** Today's change in percent as the provider reports it (1.5 = +1.5 %). */
   dayChangePct: string | null;
+  /** How much is held (decision 131); "Hide amounts" masks it. */
+  quantity: Dec;
 }
 
 /** The cards ask for new day prices this often; the server decides when a provider is called. */
@@ -156,7 +159,17 @@ function MoverCard({ item, color, points }: { item: MoverItem; color: string; po
             <p className="font-mono text-xs text-muted">{item.symbol}</p>
           </div>
         </div>
-        <p className="font-mono text-2xl font-semibold text-fg">{item.price ? formatUsd(item.price, locale) : "—"}</p>
+        <div>
+          <p className="font-mono text-2xl font-semibold text-fg">{item.price ? formatUsd(item.price, locale) : "—"}</p>
+          <p className="truncate text-xs text-muted">
+            {t("held")}{" "}
+            <Private>
+              <span className="font-mono text-body">
+                {formatQuantity(item.quantity, locale)} {item.symbol}
+              </span>
+            </Private>
+          </p>
+        </div>
         {change !== null ? (
           <span
             className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-mono text-xs ${

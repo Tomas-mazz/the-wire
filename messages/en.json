@@ -455,7 +455,8 @@
       "order": "Best day first · crypto over 24 h",
       "previous": "Show previous",
       "next": "Show more",
-      "today": "today"
+      "today": "today",
+      "held": "You hold"
     },
     "tape": {
       "label": "Market prices"

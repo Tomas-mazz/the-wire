@@ -16,8 +16,9 @@ const SECONDS_PER_ENTRY = 4;
  * stocks and the largest coins, with price and today's change, moving right
  * to left, as wide as the page content with faded ends. It sticks to the
  * bottom of the screen and settles above the site
- * footer at the end of the page. Hovering pauses it; with "reduce motion" it
- * stands still and scrolls by hand. Not tied to the user's holdings.
+ * footer at the end of the page. Hovering pauses it; when the computer asks
+ * for less motion (Windows "Animation effects" off, "Reduce motion" on Mac)
+ * it stands still and slides by hand, with the scrollbar hidden. Not tied to the user's holdings.
  */
 export default function MarketTape() {
   const t = useTranslations("Portfolio.tape");
@@ -56,7 +57,7 @@ export default function MarketTape() {
         aria-label={t("label")}
         // overflow-hidden + contain-paint: the moving list never widens the page.
         // The mask fades the prices in and out at both ends.
-        className="group pointer-events-auto h-10 overflow-hidden rounded-xl border border-line bg-bg/90 backdrop-blur-md [contain:paint] [mask-image:linear-gradient(90deg,transparent,#000_6%,#000_94%,transparent)] motion-reduce:overflow-x-auto motion-reduce:[mask-image:none]"
+        className="group pointer-events-auto h-10 overflow-hidden rounded-xl border border-line bg-bg/90 backdrop-blur-md [contain:paint] [mask-image:linear-gradient(90deg,transparent,#000_6%,#000_94%,transparent)] motion-reduce:overflow-x-auto motion-reduce:[mask-image:none] motion-reduce:[scrollbar-width:none] motion-reduce:[&::-webkit-scrollbar]:hidden"
       >
         {quotes && (
           // The list is written twice and moved by half its width, so it loops without a jump.
