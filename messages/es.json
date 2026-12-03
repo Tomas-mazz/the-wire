@@ -445,6 +445,20 @@
       "savedPartial": "Algunas filas no se pudieron guardar. Subí el mismo archivo de nuevo: las que ya se importaron se saltean.",
       "viewTransactions": "Ver transacciones",
       "importAnother": "Importar otro archivo"
+    },
+    "movers": {
+      "title": {
+        "overview": "Top del portafolio hoy",
+        "crypto": "Top cripto hoy",
+        "stocks": "Top acciones hoy"
+      },
+      "order": "El mejor día primero · cripto en 24 h",
+      "previous": "Ver anteriores",
+      "next": "Ver más",
+      "today": "hoy"
+    },
+    "tape": {
+      "label": "Precios del mercado"
     }
   },
   "Login": {
@@ -504,7 +518,7 @@
         "title": "Fuentes de precios y retrasos",
         "paragraphs": [
           "Los precios en vivo de las criptos vienen de Binance, con CoinGecko como respaldo; la cripto cotiza en USDT, que vale casi, pero no exactamente, un dólar. Los precios de acciones y ETF de EE. UU. vienen de Finnhub y pueden llegar con hasta unos 15 minutos de retraso.",
-          "El gráfico de evolución usa precios de cierre diarios de Binance (cripto) y Tiingo (acciones y ETF). Al importar archivos, los precios en otras monedas se pasan a dólares con el tipo de cambio del Banco Central Europeo de ese día (a través de Frankfurter).",
+          "El gráfico de evolución usa precios de cierre diarios de Binance (cripto) y Tiingo (acciones y ETF). Los gráficos pequeños de las tarjetas Top usan los precios del día de Binance (cripto, las últimas 24 horas) y del feed IEX de Tiingo (acciones y ETF, la última sesión). La cinta de precios al pie del portafolio muestra una lista fija de grandes empresas y criptomonedas, con precios de las mismas fuentes que tus inversiones; no es una recomendación. Al importar archivos, los precios en otras monedas se pasan a dólares con el tipo de cambio del Banco Central Europeo de ese día (a través de Frankfurter).",
           "Estos servicios pueden ir con retraso, estar incompletos o equivocarse, y pueden dejar de funcionar. The Wire marca los precios desactualizados, pero no puede garantizar que ningún número sea correcto."
         ]
       },
