@@ -62,6 +62,7 @@
       "overview": "Resumen",
       "crypto": "Cripto",
       "stocks": "Acciones",
+      "analysis": "Análisis",
       "projects": "Proyectos",
       "transactions": "Transacciones"
     },
@@ -224,6 +225,32 @@
         "noCandles": "Todavía no hay velas para este activo, así que se dibuja el cierre como línea.",
         "hint": "Usá la rueda o pellizcá para hacer zoom y arrastrá para moverte. Las flechas marcan tus compras y ventas; la línea punteada es tu costo promedio. Gráfico de TradingView Lightweight Charts."
       }
+    },
+    "analysis": {
+      "title": "Análisis",
+      "intro": "Gráficos de tus activos y de cualquier activo que quieras seguir. Para aprender y para tu registro, no es asesoramiento.",
+      "empty": "Todavía no hay nada para graficar. Agregá una transacción, o sumá cualquier activo para seguir con \"Agregar activo\".",
+      "pickLabel": "Activos para graficar",
+      "yours": "Tuyos",
+      "watching": "Siguiendo",
+      "remove": "Dejar de seguir {symbol}",
+      "position": "Tu posición",
+      "add": "Agregar activo",
+      "searchPlaceholder": "Buscá una acción, ETF o cripto",
+      "close": "Cerrar búsqueda",
+      "noResults": "Sin resultados.",
+      "searching": "Buscando…",
+      "classes": {
+        "stock": "Acción",
+        "etf": "ETF",
+        "crypto": "Cripto"
+      },
+      "errors": {
+        "unauthorized": "Tu sesión terminó. Volvé a iniciar sesión.",
+        "invalid": "Ese activo no se puede agregar.",
+        "save_failed": "No se pudo guardar. Probá de nuevo."
+      },
+      "disclaimer": "Los gráficos muestran precios pasados de terceros. Son información, no una predicción ni una recomendación."
     },
     "assetClasses": {
       "stock": "Acción",
@@ -559,7 +586,7 @@
       "privacy": {
         "title": "Tus datos y privacidad",
         "paragraphs": [
-          "Qué se guarda: tu email (para enviarte el enlace de acceso), tus proyectos y transacciones, y tus ajustes (idioma, país y zona horaria). Los datos están en una base de datos de Supabase con reglas de acceso para que cada persona solo vea los suyos; la web funciona en Vercel.",
+          "Qué se guarda: tu email (para enviarte el enlace de acceso), tus proyectos y transacciones, los activos que seguís en Análisis, y tus ajustes (idioma, país y zona horaria). Los datos están en una base de datos de Supabase con reglas de acceso para que cada persona solo vea los suyos; la web funciona en Vercel.",
           "Tus datos no se venden, no se comparten y no se usan para publicidad, y no hay seguimiento ni analítica. Los servicios de precios solo reciben símbolos como BTC o AAPL, nunca nada sobre ti.",
           "En tu navegador The Wire guarda una cookie de sesión para mantenerte dentro, una cookie de idioma durante hasta un año y tu elección de \"Ocultar importes\" en el almacenamiento local.",
           "Puedes descargar todas tus transacciones cuando quieras con \"Exportar CSV\" en la pestaña Transacciones, y editarlas o borrarlas en la app."
