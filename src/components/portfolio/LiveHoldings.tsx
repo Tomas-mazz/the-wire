@@ -222,7 +222,7 @@ export default function LiveHoldings({ rows, initialPrices, livePairs, renderedA
         )}
       </p>
 
-      <div className="overflow-x-auto rounded-2xl border border-line">
+      <div className="relative overflow-x-auto rounded-2xl border border-line">
         <table className="w-full min-w-[820px] text-sm">
           <thead className="border-b border-line bg-surface">
             <tr>

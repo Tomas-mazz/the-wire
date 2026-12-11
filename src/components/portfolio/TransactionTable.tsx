@@ -26,7 +26,7 @@ export default async function TransactionTable({
   const t = await getTranslations("Portfolio");
 
   return (
-    <div className="overflow-x-auto rounded-2xl border border-line">
+    <div className="relative overflow-x-auto rounded-2xl border border-line">
       <table className="w-full min-w-[760px] text-sm">
         <thead className="border-b border-line bg-surface">
           <tr>

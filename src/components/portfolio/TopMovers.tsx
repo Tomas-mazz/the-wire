@@ -110,10 +110,11 @@ export default function TopMovers({ section, items }: { section: Section; items:
             <ChevronLeft size={18} aria-hidden="true" />
           </button>
         )}
+        {/* `relative` keeps the cards' absolute sr-only text inside this scroll box; otherwise it escapes and widens the page. */}
         <ul
           ref={rowRef}
           onScroll={updateEdges}
-          className="flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-smooth pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="relative flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-smooth pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           {sorted.map((item) => (
             <MoverCard
