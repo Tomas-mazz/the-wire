@@ -15,12 +15,14 @@ import {
   type MouseEventParams,
   type SeriesMarker,
   type Time,
+  type UTCTimestamp,
 } from "lightweight-charts";
 import { priceChange, toDec } from "@/domain";
+import { weekStart } from "@/domain/candles";
 import { formatDate, formatPercent, formatQuantity, formatUsd } from "@/lib/format";
 import { bone } from "./styles";
 
-/** One day as /api/history?asset=…&span=long sends it (exact decimal text). */
+/** One day or week as /api/history?asset=… sends it (exact decimal text). */
 interface Day {
   day: string;
   close: string;
@@ -30,25 +32,112 @@ interface Day {
   volume?: string;
 }
 
+/** One hour as /api/history?asset=…&tf=1h sends it; `t` is the hour's start (ISO, UTC). */
+interface Hour {
+  t: string;
+  open: string;
+  high: string;
+  low: string;
+  close: string;
+  volume: string;
+}
+
+/**
+ * One bar on the chart, whatever the time frame. `key` is its day
+ * ("YYYY-MM-DD", the Monday for weeks) or, for hours, the ISO start;
+ * `ms` its start in UTC; `time` what the chart is given.
+ */
+interface Bar extends Omit<Day, "day"> {
+  key: string;
+  day: string;
+  ms: number;
+  time: Time;
+}
+
 /** A buy or sell of the user, drawn as an arrow on the bar of its day. */
 export interface ChartTrade {
   day: string;
   type: "buy" | "sell";
 }
 
-type Load = { status: "loading" } | { status: "error" } | { status: "ready"; days: Day[] };
+type Load = { status: "loading" } | { status: "error" } | { status: "ready"; bars: Bar[] };
 type Mode = "candles" | "line";
+type Frame = "1h" | "1d" | "1w";
+type RangeKey = "1w" | "1m" | "3m" | "1y" | "all";
 
-const RANGES = [
-  { key: "1m", days: 30 },
-  { key: "3m", days: 90 },
-  { key: "1y", days: 365 },
-  { key: "all", days: Infinity },
-] as const;
-type RangeKey = (typeof RANGES)[number]["key"];
+const FRAMES: readonly Frame[] = ["1h", "1d", "1w"];
+const RANGE_DAYS: Record<RangeKey, number> = {
+  "1w": 7,
+  "1m": 30,
+  "3m": 90,
+  "1y": 365,
+  all: Infinity,
+};
+/** The periods each time frame offers, the first being the default view. */
+const FRAME_RANGES: Record<Frame, readonly RangeKey[]> = {
+  "1h": ["1w", "1m", "all"],
+  "1d": ["3m", "1m", "1y", "all"],
+  "1w": ["all", "1y"],
+};
+const ORDERED: readonly RangeKey[] = ["1w", "1m", "3m", "1y", "all"];
 
 const HEIGHT = 380;
 const DAY_MS = 86_400_000;
+
+/**
+ * Seconds to add to a UTC time so the chart, which labels times as UTC,
+ * shows the hour in the user's time zone (the library's own advice).
+ */
+function zoneShift(ms: number, parts: Intl.DateTimeFormat): number {
+  const p = Object.fromEntries(parts.formatToParts(new Date(ms)).map((x) => [x.type, x.value]));
+  const asUtc = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second);
+  return Math.round((asUtc - ms) / 1000);
+}
+
+/** The API's answer → chart bars, oldest first, with strictly rising times. */
+function toBars(frame: Frame, body: { closes?: Day[]; bars?: Hour[] }, timeZone: string): Bar[] {
+  if (frame !== "1h") {
+    return (body.closes ?? []).map((d) => ({
+      ...d,
+      key: d.day,
+      ms: Date.parse(`${d.day}T00:00:00Z`),
+      time: d.day,
+    }));
+  }
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    hourCycle: "h23",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  });
+  const bars: Bar[] = [];
+  let last = -Infinity;
+  for (const h of body.bars ?? []) {
+    const ms = Date.parse(h.t);
+    const time = ms / 1000 + zoneShift(ms, parts);
+    if (time <= last) continue; // the repeated hour when the clocks go back
+    last = time;
+    bars.push({
+      ...h,
+      key: h.t,
+      day: h.t.slice(0, 10),
+      ms,
+      time: time as UTCTimestamp,
+    });
+  }
+  return bars;
+}
+
+/** A crosshair time → the key of the bar under it. */
+function keyOfTime(time: Time | undefined): string | null {
+  if (time === undefined) return null;
+  if (typeof time === "number") return String(time);
+  return dayOf(time);
+}
 
 /** A color token from globals.css; the chart draws on a canvas, which can't read CSS classes. */
 function token(name: string, fallback: string): string {
@@ -64,18 +153,28 @@ function dayOf(time: Time | undefined): string | null {
   return `${time.year}-${String(time.month).padStart(2, "0")}-${String(time.day).padStart(2, "0")}`;
 }
 
-/** The first bar on or after `day` (a weekend trade lands on Monday), else the last bar. */
-function barFor(days: readonly string[], day: string): string | undefined {
-  return days.find((d) => d >= day) ?? days.at(-1);
+/**
+ * The bar a trade of `day` is drawn on: its week, or the first day (or hour)
+ * on or after it (a weekend trade lands on Monday), else the last bar.
+ * Trades from before the first bar are not drawn.
+ */
+function barFor(bars: readonly Bar[], frame: Frame, day: string): Bar | undefined {
+  const first = bars[0];
+  if (!first) return undefined;
+  const target = frame === "1w" ? weekStart(day) : day;
+  if (target < first.day) return undefined;
+  return bars.find((b) => b.day >= target) ?? bars.at(-1);
 }
 
-const isCandle = (d: Day): d is Required<Day> =>
-  d.open !== undefined && d.high !== undefined && d.low !== undefined && d.volume !== undefined;
+type Candle = Bar & Required<Pick<Bar, "open" | "high" | "low" | "volume">>;
+const isCandle = (b: Bar): b is Candle =>
+  b.open !== undefined && b.high !== undefined && b.low !== undefined && b.volume !== undefined;
 
 /**
- * The asset page's chart (decision 136), drawn with TradingView's
- * Lightweight Charts: daily candles or a line, volume underneath, zoom with
- * the wheel or a pinch and drag to move. The user's buys and sells are
+ * The asset page's and Analysis tab's chart (decisions 136 and 138), drawn
+ * with TradingView's Lightweight Charts: hourly, daily or weekly candles or
+ * a line, volume underneath, zoom with the wheel or a pinch and drag to
+ * move. Hours are shown in the user's time zone. The user's buys and sells are
  * arrows and their average cost a dashed line. Prices are exact text until
  * here; floats are used only to draw.
  */
@@ -85,6 +184,7 @@ export default function AssetChart({
   price,
   avgCost,
   trades,
+  timeZone,
 }: {
   assetId: string;
   symbol: string;
@@ -92,6 +192,8 @@ export default function AssetChart({
   price: string | null;
   avgCost: string | null;
   trades: ChartTrade[];
+  /** The user's time zone (IANA), for the hours of hourly candles. */
+  timeZone: string;
 }) {
   const t = useTranslations("Portfolio.asset.chart");
   const tr = useTranslations("Portfolio.dashboard.chart");
@@ -100,15 +202,17 @@ export default function AssetChart({
   const chartRef = useRef<IChartApi | null>(null);
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [mode, setMode] = useState<Mode>("candles");
-  const [range, setRange] = useState<RangeKey>("3m");
-  const [hover, setHover] = useState<Day | null>(null);
+  const [frame, setFrame] = useState<Frame>("1d");
+  const [range, setRange] = useState<RangeKey>(FRAME_RANGES["1d"][0]);
+  const [hover, setHover] = useState<Bar | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    fetch(`/api/history?asset=${assetId}&span=long`, { cache: "no-store" })
+    const query = frame === "1d" ? "span=long" : `tf=${frame}`;
+    fetch(`/api/history?asset=${assetId}&${query}`, { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-      .then((data: { closes: Day[] }) => {
-        if (!cancelled) setLoad({ status: "ready", days: data.closes });
+      .then((data: { closes?: Day[]; bars?: Hour[] }) => {
+        if (!cancelled) setLoad({ status: "ready", bars: toBars(frame, data, timeZone) });
       })
       .catch(() => {
         if (!cancelled) setLoad({ status: "error" });
@@ -116,16 +220,33 @@ export default function AssetChart({
     return () => {
       cancelled = true;
     };
-  }, [assetId]);
+  }, [assetId, frame, timeZone]);
+
+  /** Another time frame: show the bone while it loads and reset the period to its default. */
+  function pickFrame(next: Frame) {
+    if (next === frame) return;
+    setFrame(next);
+    setRange(FRAME_RANGES[next][0]);
+    setLoad({ status: "loading" });
+    setHover(null);
+  }
 
   const today = new Date().toISOString().slice(0, 10);
   const days = useMemo(() => {
     if (load.status !== "ready") return [];
-    const list = [...load.days];
-    // History ends yesterday; the line ends at today's price.
-    if (price && list.at(-1)?.day !== today) list.push({ day: today, close: price });
+    const list = [...load.bars];
+    // Daily history ends yesterday; the line ends at today's price.
+    if (frame === "1d" && price && list.at(-1)?.day !== today) {
+      list.push({
+        key: today,
+        day: today,
+        ms: Date.parse(`${today}T00:00:00Z`),
+        time: today,
+        close: price,
+      });
+    }
     return list;
-  }, [load, price, today]);
+  }, [load, price, today, frame]);
   const candles = useMemo(() => days.filter(isCandle), [days]);
   // Candles need open/high/low; a provider without them (or old rows) gives a line.
   const shownMode: Mode = mode === "candles" && candles.length >= 2 ? "candles" : "line";
@@ -143,8 +264,16 @@ export default function AssetChart({
       accent: token("--color-accent", "#b57cff"),
       fg: token("--color-fg", "#ffffff"),
     };
-    const money = new Intl.NumberFormat(locale, { style: "currency", currency: "USD", maximumFractionDigits: 2 });
-    const smallMoney = new Intl.NumberFormat(locale, { style: "currency", currency: "USD", maximumFractionDigits: 6 });
+    const money = new Intl.NumberFormat(locale, {
+      style: "currency",
+      currency: "USD",
+      maximumFractionDigits: 2,
+    });
+    const smallMoney = new Intl.NumberFormat(locale, {
+      style: "currency",
+      currency: "USD",
+      maximumFractionDigits: 6,
+    });
 
     const chart = createChart(element, {
       autoSize: true,
@@ -154,9 +283,17 @@ export default function AssetChart({
         fontFamily: getComputedStyle(element).fontFamily,
         fontSize: 11,
       },
-      grid: { vertLines: { color: `${colors.grid}66` }, horzLines: { color: `${colors.grid}66` } },
+      grid: {
+        vertLines: { color: `${colors.grid}66` },
+        horzLines: { color: `${colors.grid}66` },
+      },
       rightPriceScale: { borderColor: colors.grid },
-      timeScale: { borderColor: colors.grid, rightOffset: 3 },
+      timeScale: {
+        borderColor: colors.grid,
+        rightOffset: 3,
+        timeVisible: frame === "1h",
+        secondsVisible: false,
+      },
       crosshair: { mode: CrosshairMode.Normal },
       localization: {
         locale,
@@ -178,7 +315,7 @@ export default function AssetChart({
     if (shownMode === "candles") {
       main.setData(
         candles.map((d) => ({
-          time: d.day,
+          time: d.time,
           open: Number(d.open),
           high: Number(d.high),
           low: Number(d.low),
@@ -186,7 +323,7 @@ export default function AssetChart({
         })),
       );
     } else {
-      main.setData(days.map((d) => ({ time: d.day, value: Number(d.close) })));
+      main.setData(days.map((d) => ({ time: d.time, value: Number(d.close) })));
     }
 
     if (candles.length >= 2) {
@@ -201,7 +338,7 @@ export default function AssetChart({
       main.priceScale().applyOptions({ scaleMargins: { top: 0.08, bottom: 0.25 } });
       volume.setData(
         candles.map((d) => ({
-          time: d.day,
+          time: d.time,
           value: Number(d.volume),
           color: `${Number(d.close) >= Number(d.open) ? colors.up : colors.down}55`,
         })),
@@ -219,28 +356,31 @@ export default function AssetChart({
       });
     }
 
-    const barDays = (shownMode === "candles" ? candles : days).map((d) => d.day);
-    const markers = new Map<string, SeriesMarker<Time>>();
+    const drawn = shownMode === "candles" ? candles : days;
+    const markers = new Map<string, { ms: number; marker: SeriesMarker<Time> }>();
     for (const trade of trades) {
-      const bar = barFor(barDays, trade.day);
+      const bar = barFor(drawn, frame, trade.day);
       if (!bar) continue;
-      markers.set(`${bar}|${trade.type}`, {
-        time: bar,
-        position: trade.type === "buy" ? "belowBar" : "aboveBar",
-        shape: trade.type === "buy" ? "arrowUp" : "arrowDown",
-        color: trade.type === "buy" ? colors.accent : colors.fg,
-        text: t(trade.type),
+      markers.set(`${bar.key}|${trade.type}`, {
+        ms: bar.ms,
+        marker: {
+          time: bar.time,
+          position: trade.type === "buy" ? "belowBar" : "aboveBar",
+          shape: trade.type === "buy" ? "arrowUp" : "arrowDown",
+          color: trade.type === "buy" ? colors.accent : colors.fg,
+          text: t(trade.type),
+        },
       });
     }
     createSeriesMarkers(
       main,
-      [...markers.values()].sort((a, b) => String(a.time).localeCompare(String(b.time))),
+      [...markers.values()].sort((a, b) => a.ms - b.ms).map((m) => m.marker),
     );
 
-    const byDay = new Map(days.map((d) => [d.day, d]));
+    const byTime = new Map(days.map((d) => [String(d.time), d]));
     const onMove = (param: MouseEventParams<Time>) => {
-      const day = dayOf(param.time);
-      setHover(day ? (byDay.get(day) ?? null) : null);
+      const key = keyOfTime(param.time);
+      setHover(key ? (byTime.get(key) ?? null) : null);
     };
     chart.subscribeCrosshairMove(onMove);
 
@@ -249,22 +389,32 @@ export default function AssetChart({
       chart.remove();
       chartRef.current = null;
     };
-  }, [days, candles, shownMode, avgCost, trades, locale, t]);
+  }, [days, candles, shownMode, avgCost, trades, locale, t, frame]);
 
-  const rangeDays = RANGES.find((r) => r.key === range)!.days;
-  const startDay = Number.isFinite(rangeDays)
-    ? new Date(Date.parse(`${today}T00:00:00Z`) - rangeDays * DAY_MS).toISOString().slice(0, 10)
-    : null;
+  // The period counts back from the last bar (now, or the last market hour).
+  const rangeDays = RANGE_DAYS[range];
+  const lastMs = days.at(-1)?.ms;
+  const startMs = Number.isFinite(rangeDays) && lastMs !== undefined ? lastMs - rangeDays * DAY_MS : null;
 
   useEffect(() => {
     const chart = chartRef.current;
-    const last = days.at(-1)?.day;
+    const last = days.at(-1);
     if (!chart || !last) return;
-    if (startDay === null || startDay <= days[0].day) chart.timeScale().fitContent();
-    else chart.timeScale().setVisibleRange({ from: startDay, to: last });
-  }, [startDay, days, shownMode]);
+    const from = startMs === null ? undefined : days.find((d) => d.ms >= startMs);
+    if (!from || from === days[0]) chart.timeScale().fitContent();
+    else chart.timeScale().setVisibleRange({ from: from.time, to: last.time });
+  }, [startMs, days, shownMode]);
 
-  const shown = startDay === null ? days : days.filter((d) => d.day >= startDay);
+  const shown = startMs === null ? days : days.filter((d) => d.ms >= startMs);
+  const hourFormat = useMemo(
+    () =>
+      new Intl.DateTimeFormat(locale, {
+        dateStyle: "medium",
+        timeStyle: "short",
+        timeZone,
+      }),
+    [locale, timeZone],
+  );
   const change = priceChange(shown.map((d) => ({ close: toDec(d.close) })));
   const up = !change.change.isNegative();
   const head = hover ?? days.at(-1) ?? null;
@@ -282,7 +432,13 @@ export default function AssetChart({
               <p className="font-mono text-[13px]">
                 {hover ? (
                   <span className="text-muted">
-                    {formatDate(`${hover.day}T12:00:00Z`, locale, "UTC")}
+                    {frame === "1h"
+                      ? hourFormat.format(new Date(hover.ms))
+                      : frame === "1w"
+                        ? t("weekOf", {
+                            date: formatDate(`${hover.day}T12:00:00Z`, locale, "UTC"),
+                          })
+                        : formatDate(`${hover.day}T12:00:00Z`, locale, "UTC")}
                     {isCandle(hover) && (
                       <>
                         {" · "}
@@ -292,12 +448,18 @@ export default function AssetChart({
                           low: formatUsd(hover.low, locale),
                         })}
                         {" · "}
-                        {t("volume", { volume: formatQuantity(toDec(hover.volume).toDecimalPlaces(0), locale) })}
+                        {t("volume", {
+                          volume: formatQuantity(toDec(hover.volume).toDecimalPlaces(0), locale),
+                        })}
                       </>
                     )}
                   </span>
                 ) : (
-                  <span style={{ color: up ? "var(--color-up)" : "var(--color-down)" }}>
+                  <span
+                    style={{
+                      color: up ? "var(--color-up)" : "var(--color-down)",
+                    }}
+                  >
                     {up ? "▲ +" : "▼ −"}
                     {formatUsd(change.change.abs(), locale)}
                     {change.changePct && ` (${formatPercent(change.changePct, locale)})`}{" "}
@@ -309,6 +471,21 @@ export default function AssetChart({
           )}
         </div>
         <div className="flex flex-wrap gap-2">
+          <div role="group" aria-label={t("frame")} className="flex rounded-xl border border-line-strong p-0.5">
+            {FRAMES.map((f) => (
+              <button
+                key={f}
+                type="button"
+                aria-pressed={frame === f}
+                onClick={() => pickFrame(f)}
+                className={`rounded-[10px] px-2.5 py-1 text-xs font-medium transition-colors ${
+                  frame === f ? "bg-accent text-accent-ink" : "text-body hover:text-fg"
+                }`}
+              >
+                {t(`frames.${f}`)}
+              </button>
+            ))}
+          </div>
           <div role="group" aria-label={t("type")} className="flex rounded-xl border border-line-strong p-0.5">
             {(["candles", "line"] as const).map((m) => (
               <button
@@ -325,17 +502,17 @@ export default function AssetChart({
             ))}
           </div>
           <div role="group" aria-label={tr("range")} className="flex rounded-xl border border-line-strong p-0.5">
-            {RANGES.map((r) => (
+            {ORDERED.filter((r) => FRAME_RANGES[frame].includes(r)).map((r) => (
               <button
-                key={r.key}
+                key={r}
                 type="button"
-                aria-pressed={range === r.key}
-                onClick={() => setRange(r.key)}
+                aria-pressed={range === r}
+                onClick={() => setRange(r)}
                 className={`rounded-[10px] px-2.5 py-1 text-xs font-medium transition-colors ${
-                  range === r.key ? "bg-accent text-accent-ink" : "text-body hover:text-fg"
+                  range === r ? "bg-accent text-accent-ink" : "text-body hover:text-fg"
                 }`}
               >
-                {tr(`ranges.${r.key}`)}
+                {tr(`ranges.${r}`)}
               </button>
             ))}
           </div>
@@ -347,12 +524,15 @@ export default function AssetChart({
           <div role="status" aria-label={tr("loading")} className={`${bone} h-full w-full rounded-xl`} />
         )}
         {load.status === "error" && <p className="text-sm text-muted">{tr("error")}</p>}
-        {load.status === "ready" && days.length < 2 && <p className="text-sm text-muted">{tr("empty")}</p>}
+        {load.status === "ready" && days.length < 2 && (
+          <p className="text-sm text-muted">{frame === "1d" ? tr("empty") : t("noData")}</p>
+        )}
         {/* Always mounted once ready, so the chart has a box to draw in. */}
         <div ref={box} className={load.status === "ready" && days.length >= 2 ? "h-full w-full" : "hidden"} />
       </div>
       <p className="mt-3 text-xs text-muted">
         {mode === "candles" && shownMode === "line" ? `${t("noCandles")} ` : ""}
+        {frame === "1h" ? `${t("hourlyNote")} ` : ""}
         {t("hint")}
       </p>
     </section>

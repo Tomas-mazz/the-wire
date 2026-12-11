@@ -7,7 +7,7 @@ import AssetChart, { type ChartTrade } from "@/components/portfolio/AssetChart";
 import { brandColors } from "@/components/portfolio/brandColors";
 import HoldingsTable, { holdingsFrom } from "@/components/portfolio/HoldingsTable";
 import Private from "@/components/portfolio/Private";
-import { ProjectDetailSkeleton } from "@/components/portfolio/Skeletons";
+import { AssetSkeleton } from "@/components/portfolio/Skeletons";
 import { card, secondaryButton, tdNumber, th } from "@/components/portfolio/styles";
 import TransactionTable from "@/components/portfolio/TransactionTable";
 import { computePosition, PortfolioError, utcDay, type Position } from "@/domain";
@@ -27,7 +27,7 @@ import { getPriceAssets, getPricesForUser } from "@/lib/prices/service";
  */
 export default async function AssetPage({ params }: PageProps<"/[locale]/portfolio/assets/[id]">) {
   return (
-    <Suspense fallback={<ProjectDetailSkeleton />}>
+    <Suspense fallback={<AssetSkeleton />}>
       {params.then(({ id }) => (
         <AssetDetail id={id} />
       ))}
@@ -120,6 +120,7 @@ async function AssetDetail({ id }: { id: string }) {
           price={price?.price ?? null}
           avgCost={avgCost}
           trades={trades}
+          timeZone={timeZone ?? "UTC"}
         />
       )}
 

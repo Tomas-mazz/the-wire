@@ -7,13 +7,13 @@ import AssetChart, { type ChartTrade } from "@/components/portfolio/AssetChart";
 import AssetLogo from "@/components/portfolio/AssetLogo";
 import { brandColors } from "@/components/portfolio/brandColors";
 import { holdingsFrom } from "@/components/portfolio/HoldingsTable";
-import { ProjectDetailSkeleton } from "@/components/portfolio/Skeletons";
+import { AnalysisSkeleton } from "@/components/portfolio/Skeletons";
 import { card } from "@/components/portfolio/styles";
 import { utcDay } from "@/domain";
 import { Link } from "@/i18n/navigation";
 import { getWatchlist } from "@/lib/analysis/watchlist";
 import { requireUser } from "@/lib/auth";
-import { getTransactions, type Asset } from "@/lib/portfolio/data";
+import { getTimeZone, getTransactions, type Asset } from "@/lib/portfolio/data";
 import { fillLogos, getLogos } from "@/lib/prices/logos";
 import { getPriceAssets, getPricesForUser } from "@/lib/prices/service";
 import { removeFromWatchlist } from "./actions";
@@ -25,7 +25,7 @@ import { removeFromWatchlist } from "./actions";
  */
 export default async function AnalysisPage({ searchParams }: PageProps<"/[locale]/portfolio/analysis">) {
   return (
-    <Suspense fallback={<ProjectDetailSkeleton />}>
+    <Suspense fallback={<AnalysisSkeleton />}>
       {searchParams.then((params) => (
         <Analysis requested={typeof params.asset === "string" ? params.asset : null} />
       ))}
@@ -55,7 +55,11 @@ async function Analysis({ requested }: { requested: string | null }) {
   const t = await getTranslations("Portfolio");
   await connection(); // prices are request-time data
 
-  const [transactions, watchlist] = await Promise.all([getTransactions(user.id, {}, 10_000), getWatchlist(user.id)]);
+  const [transactions, watchlist, timeZone] = await Promise.all([
+    getTransactions(user.id, {}, 10_000),
+    getWatchlist(user.id),
+    getTimeZone(user.id),
+  ]);
   const { rows } = holdingsFrom(transactions);
   const held = rows
     .filter((r) => r.asset.assetClass !== "cash" && !r.holding.quantity.isZero())
@@ -161,6 +165,7 @@ async function Analysis({ requested }: { requested: string | null }) {
         price={price?.price ?? null}
         avgCost={holding?.avgCost?.toFixed() ?? null}
         trades={trades}
+        timeZone={timeZone ?? "UTC"}
       />
       <p className="text-xs text-muted">{t("analysis.disclaimer")}</p>
     </div>

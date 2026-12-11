@@ -223,7 +223,16 @@
         "legend": "O {open} · H {high} · L {low}",
         "volume": "Vol. {volume}",
         "noCandles": "No candles for this asset yet, so the close is drawn as a line.",
-        "hint": "Scroll or pinch to zoom, drag to move. Arrows mark your buys and sells; the dashed line is your average cost. Chart by TradingView Lightweight Charts."
+        "hint": "Scroll or pinch to zoom, drag to move. Arrows mark your buys and sells; the dashed line is your average cost. Chart by TradingView Lightweight Charts.",
+        "frame": "Time frame",
+        "frames": {
+          "1h": "1H",
+          "1d": "1D",
+          "1w": "1W"
+        },
+        "weekOf": "Week of {date}",
+        "noData": "No prices for this time frame yet.",
+        "hourlyNote": "Hourly candles: about 6 weeks for crypto and 3 months of market hours for stocks."
       }
     },
     "analysis": {

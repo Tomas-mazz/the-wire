@@ -223,7 +223,16 @@
         "legend": "A {open} · Máx {high} · Mín {low}",
         "volume": "Vol. {volume}",
         "noCandles": "Todavía no hay velas para este activo, así que se dibuja el cierre como línea.",
-        "hint": "Usá la rueda o pellizcá para hacer zoom y arrastrá para moverte. Las flechas marcan tus compras y ventas; la línea punteada es tu costo promedio. Gráfico de TradingView Lightweight Charts."
+        "hint": "Usá la rueda o pellizcá para hacer zoom y arrastrá para moverte. Las flechas marcan tus compras y ventas; la línea punteada es tu costo promedio. Gráfico de TradingView Lightweight Charts.",
+        "frame": "Temporalidad",
+        "frames": {
+          "1h": "1H",
+          "1d": "1D",
+          "1w": "1S"
+        },
+        "weekOf": "Semana del {date}",
+        "noData": "Todavía no hay precios para esta temporalidad.",
+        "hourlyNote": "Velas de 1 hora: unas 6 semanas para cripto y 3 meses de horario de mercado para acciones."
       }
     },
     "analysis": {

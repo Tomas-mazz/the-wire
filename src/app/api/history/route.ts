@@ -1,10 +1,12 @@
 import type { NextRequest } from "next/server";
 import { dayRange, utcDay, valueSeries } from "@/domain";
+import { weeklyCandles, type DayCandle } from "@/domain/candles";
 import { isWatched } from "@/lib/analysis/watchlist";
 import { getActionUser } from "@/lib/auth";
 import { getTransactions, toLedger } from "@/lib/portfolio/data";
 import { isSection, SECTION_CLASSES } from "@/lib/portfolio/sections";
 import { getDailyCandles, getDailyCloses } from "@/lib/prices/history";
+import { getHourlyCandles } from "@/lib/prices/hourly";
 import { getPriceAssets } from "@/lib/prices/service";
 
 /**
@@ -24,6 +26,16 @@ import { getPriceAssets } from "@/lib/prices/service";
  *   span=long (the asset page, decision 136) at least the last LONG_DAYS
  *   days, so the candles and indicators have history from before the first
  *   buy. open/high/low/volume come when the provider and the cache have them.
+ *
+ * GET /api/history?asset=<asset id>&tf=1w   (decision 138)
+ *   → { closes: [{ day, open, high, low, close, volume }] }
+ *   Weekly candles (weeks start on Monday, UTC) built from the same daily
+ *   candles as span=long; days without a full candle are left out.
+ *
+ * GET /api/history?asset=<asset id>&tf=1h   (decision 138)
+ *   → { bars: [{ t, open, high, low, close, volume }] }
+ *   Hourly candles, `t` the hour's start (ISO, UTC): about 41 days for
+ *   crypto (Binance), 90 days of market hours for stocks (Tiingo IEX).
  */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PRICED = ["stock", "etf", "crypto"];
@@ -53,10 +65,22 @@ export async function GET(request: NextRequest) {
       }
       const firstDay = transactions.map((tx) => utcDay(tx.executedAt)).sort()[0] ?? today;
       const assets = await getPriceAssets([assetId]);
+      const tf = params.get("tf");
+      if (tf === "1h") {
+        return Response.json({ bars: assets.length ? await getHourlyCandles(assets[0]) : [] }, { headers });
+      }
       if (assets.length === 0) return Response.json({ closes: [] }, { headers });
       const longStart = utcDay(new Date(Date.now() - LONG_DAYS * 86_400_000).toISOString());
-      const fromDay = params.get("span") === "long" && longStart < firstDay ? longStart : firstDay;
-      return Response.json({ closes: await getDailyCandles(assets[0], fromDay) }, { headers });
+      const long = params.get("span") === "long" || tf === "1w";
+      const fromDay = long && longStart < firstDay ? longStart : firstDay;
+      const closes = await getDailyCandles(assets[0], fromDay);
+      if (tf === "1w") {
+        const full = closes.filter((c): c is DayCandle =>
+          [c.open, c.high, c.low, c.volume].every((v) => v !== undefined),
+        );
+        return Response.json({ closes: weeklyCandles(full) }, { headers });
+      }
+      return Response.json({ closes }, { headers });
     }
 
     if (transactions.length === 0) return Response.json({ points: [], missing: [] }, { headers });
