@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { allocation, dayChange, Dec, summarize, toDec, valuePosition, type Position } from "@/domain";
 import { isStale } from "@/market-data/freshness";
+import { Link } from "@/i18n/navigation";
 import { formatAge, formatPercent, formatQuantity, formatUsd } from "@/lib/format";
 import { buildSummary, type SummaryItem } from "@/lib/portfolio/summary";
 import type { PriceSnapshot } from "@/lib/prices/types";
@@ -246,8 +247,11 @@ export default function LiveHoldings({ rows, initialPrices, livePairs, renderedA
               return (
                 <tr key={row.assetId} className={`border-b border-line last:border-0 ${closed ? "opacity-60" : ""}`}>
                   <th scope="row" className="px-3 py-3 text-left font-normal">
-                    <span className="font-mono font-semibold text-accent">{row.symbol}</span>
-                    <span className="ml-2 text-muted">{row.name}</span>
+                    {/* Symbol and name open the asset page (decision 135). */}
+                    <Link href={`/portfolio/assets/${row.assetId}`} className="group/asset">
+                      <span className="font-mono font-semibold text-accent group-hover/asset:underline">{row.symbol}</span>
+                      <span className="ml-2 text-muted group-hover/asset:text-fg">{row.name}</span>
+                    </Link>
                     <span className="ml-2 text-xs text-muted">
                       · {t(`assetClasses.${row.assetClass}`)}
                       {closed && ` · ${t("holdings.closed")}`}

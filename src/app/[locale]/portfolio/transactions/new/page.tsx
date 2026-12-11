@@ -8,20 +8,23 @@ import { requireUser } from "@/lib/auth";
 import { getAssets, getProjects, getTimeZone } from "@/lib/portfolio/data";
 import { FormSkeleton } from "@/components/portfolio/Skeletons";
 
-/** New transaction. `?project=<id>` preselects a project (from the project page). */
+/** New transaction. `?project=<id>` preselects a project (from the project page), `?asset=<id>` an asset (from the asset page). */
 export default async function NewTransactionPage({
   searchParams,
 }: PageProps<"/[locale]/portfolio/transactions/new">) {
   return (
     <Suspense fallback={<FormSkeleton />}>
       {searchParams.then((params) => (
-        <NewTransaction project={typeof params.project === "string" ? params.project : ""} />
+        <NewTransaction
+          project={typeof params.project === "string" ? params.project : ""}
+          asset={typeof params.asset === "string" ? params.asset : ""}
+        />
       ))}
     </Suspense>
   );
 }
 
-async function NewTransaction({ project }: { project: string }) {
+async function NewTransaction({ project, asset }: { project: string; asset: string }) {
   const locale = await getLocale();
   const user = await requireUser(locale);
   const t = await getTranslations("Portfolio");
@@ -35,6 +38,7 @@ async function NewTransaction({ project }: { project: string }) {
   // If every project is archived, still offer them rather than an empty select.
   const choices = (active.length > 0 ? active : projects).map(({ id, name }) => ({ id, name }));
   const projectId = choices.some((p) => p.id === project) ? project : choices[0].id;
+  const assetId = assets.some((a) => a.id === asset) ? asset : "";
 
   return (
     <section aria-labelledby="new-transaction" className={`${card} max-w-3xl`}>
@@ -60,7 +64,7 @@ async function NewTransaction({ project }: { project: string }) {
         initial={{
           projectId,
           type: "buy",
-          assetId: "",
+          assetId,
           executedAt: "",
           quantity: "",
           unitPrice: "",

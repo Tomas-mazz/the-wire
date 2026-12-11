@@ -291,3 +291,9 @@ The portfolio grows into a full investment tracker (a ledger, not a broker: no o
     → Answer: Besides the Quantity column of the holdings table, on each Top card under the price ("You hold 0.0523 BTC") and in the allocation list on its own line under the money ("0.0523 BTC"; not for "Others", which mixes assets). "Hide amounts" masks it like money (decided 2026-12-03).
 132. What does the market tape do when the computer asks for less motion?
     → Answer: It respects it (Windows "Animation effects" off, macOS "Reduce motion" on): the tape stands still and can be slid by hand (trackpad or Shift + mouse wheel), with no visible scrollbar (decided 2026-12-03).
+133. What comes after M8's polish, and in what order?
+    → Answer: Five features, each on its own branch and PR: (1) an asset page, (2) candles with zoom on it, (3) technical indicators (SMA, EMA, Bollinger, RSI, MACD; educational, with how each is calculated, never buy/sell signals), (4) a yearly report of realized P/L and dividends with CSV, (5) quick DCA entry from saved plans (decided 2026-12-11).
+134. What does the asset page show?
+    → Answer: One page per asset across all projects (not one per project): logo, name and class; the live position (the same row as the holdings table, with price, value and P/L); the price chart; a table per project (quantity, avg cost, cost basis, realized P/L, dividends); and every transaction in the asset, with "+ Transaction" preselecting it. The URL holds the asset id, because a symbol alone is not unique. The chart is the dashboard's chart in price mode for now; candles come with Lightweight Charts, used only on this page (decided 2026-12-11).
+135. How does the user get to an asset page?
+    → Answer: From the symbol and name in the holdings table and from each "Top" card (the whole card is a link). Rows of the allocation list keep picking the chart's asset (decided 2026-12-11).

@@ -202,6 +202,17 @@
         "save_failed": "No se pudo guardar. Probá de nuevo."
       }
     },
+    "asset": {
+      "notFound": "Este activo no está en tus transacciones.",
+      "back": "Volver al resumen",
+      "position": "Tu posición",
+      "byProject": "Por proyecto",
+      "project": "Proyecto",
+      "costBasis": "Costo",
+      "realized": "G/P realizada",
+      "dividends": "Dividendos",
+      "transactions": "Transacciones ({count})"
+    },
     "assetClasses": {
       "stock": "Acción",
       "etf": "ETF",

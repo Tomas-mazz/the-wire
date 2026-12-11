@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDownRight, ArrowUpRight, ChevronLeft, ChevronRight } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { toDec, type Dec } from "@/domain";
+import { Link } from "@/i18n/navigation";
 import { formatPercent, formatQuantity, formatUsd } from "@/lib/format";
 import type { IntradayPoint } from "@/market-data/intraday";
 import AssetLogo from "./AssetLogo";
@@ -151,69 +152,72 @@ function MoverCard({ item, color, points }: { item: MoverItem; color: string; po
   const gradientId = `mover-fill-${item.assetId}`;
 
   return (
-    <li className="flex w-[200px] shrink-0 snap-start flex-col overflow-hidden rounded-2xl border border-line bg-surface sm:w-[220px]">
-      <div className="space-y-3 p-4 pb-2">
-        <div className="flex items-center gap-2.5">
-          <AssetLogo url={item.logoUrl} label={item.symbol} color={color} size="md" />
-          <div className="min-w-0">
-            <p className="truncate text-sm font-semibold text-fg">{item.name}</p>
-            <p className="font-mono text-xs text-muted">{item.symbol}</p>
+    <li className="glow-card flex w-[200px] shrink-0 snap-start flex-col overflow-hidden rounded-2xl border border-line bg-surface sm:w-[220px]">
+      {/* The whole card opens the asset page (decision 135). */}
+      <Link href={`/portfolio/assets/${item.assetId}`} className="flex flex-1 flex-col">
+        <div className="space-y-3 p-4 pb-2">
+          <div className="flex items-center gap-2.5">
+            <AssetLogo url={item.logoUrl} label={item.symbol} color={color} size="md" />
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold text-fg">{item.name}</p>
+              <p className="font-mono text-xs text-muted">{item.symbol}</p>
+            </div>
           </div>
+          <div>
+            <p className="font-mono text-2xl font-semibold text-fg">{item.price ? formatUsd(item.price, locale) : "—"}</p>
+            <p className="truncate text-xs text-muted">
+              {t("held")}{" "}
+              <Private>
+                <span className="font-mono text-body">
+                  {formatQuantity(item.quantity, locale)} {item.symbol}
+                </span>
+              </Private>
+            </p>
+          </div>
+          {change !== null ? (
+            <span
+              className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-mono text-xs ${
+                tone === "up" ? "bg-up/10 text-up" : tone === "down" ? "bg-down/10 text-down" : "bg-line/40 text-muted"
+              }`}
+            >
+              {up ? <ArrowUpRight size={13} aria-hidden="true" /> : <ArrowDownRight size={13} aria-hidden="true" />}
+              {up ? "+" : "−"}
+              {formatPercent(change.div(100), locale)}
+              <span className="sr-only"> {t("today")}</span>
+            </span>
+          ) : (
+            <span className="inline-block h-[22px]" />
+          )}
         </div>
-        <div>
-          <p className="font-mono text-2xl font-semibold text-fg">{item.price ? formatUsd(item.price, locale) : "—"}</p>
-          <p className="truncate text-xs text-muted">
-            {t("held")}{" "}
-            <Private>
-              <span className="font-mono text-body">
-                {formatQuantity(item.quantity, locale)} {item.symbol}
-              </span>
-            </Private>
-          </p>
+        <div className="mt-auto h-16" aria-hidden="true">
+          {chart ? (
+            <svg viewBox={`0 0 ${CHART_W} ${CHART_H}`} preserveAspectRatio="none" className="size-full">
+              <defs>
+                <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor={stroke} stopOpacity="0.28" />
+                  <stop offset="100%" stopColor={stroke} stopOpacity="0" />
+                </linearGradient>
+              </defs>
+              <path d={chart.area} fill={`url(#${gradientId})`} />
+              {chart.referenceY !== null && (
+                <line
+                  x1="0"
+                  x2={CHART_W}
+                  y1={chart.referenceY}
+                  y2={chart.referenceY}
+                  stroke="var(--color-muted)"
+                  strokeOpacity="0.6"
+                  strokeDasharray="3 3"
+                  vectorEffect="non-scaling-stroke"
+                />
+              )}
+              <path d={chart.line} fill="none" stroke={stroke} strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
+            </svg>
+          ) : (
+            <div className="mx-4 mt-8 border-t border-dashed border-line" />
+          )}
         </div>
-        {change !== null ? (
-          <span
-            className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-mono text-xs ${
-              tone === "up" ? "bg-up/10 text-up" : tone === "down" ? "bg-down/10 text-down" : "bg-line/40 text-muted"
-            }`}
-          >
-            {up ? <ArrowUpRight size={13} aria-hidden="true" /> : <ArrowDownRight size={13} aria-hidden="true" />}
-            {up ? "+" : "−"}
-            {formatPercent(change.div(100), locale)}
-            <span className="sr-only"> {t("today")}</span>
-          </span>
-        ) : (
-          <span className="inline-block h-[22px]" />
-        )}
-      </div>
-      <div className="mt-auto h-16" aria-hidden="true">
-        {chart ? (
-          <svg viewBox={`0 0 ${CHART_W} ${CHART_H}`} preserveAspectRatio="none" className="size-full">
-            <defs>
-              <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor={stroke} stopOpacity="0.28" />
-                <stop offset="100%" stopColor={stroke} stopOpacity="0" />
-              </linearGradient>
-            </defs>
-            <path d={chart.area} fill={`url(#${gradientId})`} />
-            {chart.referenceY !== null && (
-              <line
-                x1="0"
-                x2={CHART_W}
-                y1={chart.referenceY}
-                y2={chart.referenceY}
-                stroke="var(--color-muted)"
-                strokeOpacity="0.6"
-                strokeDasharray="3 3"
-                vectorEffect="non-scaling-stroke"
-              />
-            )}
-            <path d={chart.line} fill="none" stroke={stroke} strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
-          </svg>
-        ) : (
-          <div className="mx-4 mt-8 border-t border-dashed border-line" />
-        )}
-      </div>
+      </Link>
     </li>
   );
 }

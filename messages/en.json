@@ -202,6 +202,17 @@
         "save_failed": "Could not save. Try again."
       }
     },
+    "asset": {
+      "notFound": "This asset is not in your transactions.",
+      "back": "Back to the overview",
+      "position": "Your position",
+      "byProject": "By project",
+      "project": "Project",
+      "costBasis": "Cost basis",
+      "realized": "Realized P/L",
+      "dividends": "Dividends",
+      "transactions": "Transactions ({count})"
+    },
     "assetClasses": {
       "stock": "Stock",
       "etf": "ETF",
