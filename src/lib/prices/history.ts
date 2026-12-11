@@ -115,16 +115,18 @@ async function syncOne(
 async function readCloses(assetIds: readonly string[], fromDay: string): Promise<Map<string, HistoryClose[]> | null> {
   const supabase = await createClient();
   const result = new Map<string, HistoryClose[]>(assetIds.map((id) => [id, []]));
+  // Remembered per call: another request may flip the flag while this one waits.
+  const withCandles = hasCandleColumns;
   for (let offset = 0; ; offset += PAGE) {
     const { data, error } = await supabase
       .from("price_history")
-      .select(hasCandleColumns ? CANDLE_COLUMNS : CLOSE_COLUMNS)
+      .select(withCandles ? CANDLE_COLUMNS : CLOSE_COLUMNS)
       .in("asset_id", [...assetIds])
       .gte("day", fromDay)
       .order("asset_id")
       .order("day")
       .range(offset, offset + PAGE - 1);
-    if (error && hasCandleColumns && isMissingColumn(error)) {
+    if (error && withCandles && isMissingColumn(error)) {
       hasCandleColumns = false;
       return readCloses(assetIds, fromDay);
     }
@@ -142,13 +144,14 @@ async function readCloses(assetIds: readonly string[], fromDay: string): Promise
 async function save(fetched: { asset: PriceAsset; result: Fetched }[], now: number) {
   const admin = getAdminClient();
   if (!admin || fetched.length === 0) return;
+  const withCandles = hasCandleColumns; // per call, like readCloses
   const rows = fetched.flatMap(({ asset, result }) =>
     result.closes.map((c) => ({
       asset_id: asset.id,
       day: c.day,
       close: c.close,
       source: result.source,
-      ...(hasCandleColumns && {
+      ...(withCandles && {
         open: c.open ?? null,
         high: c.high ?? null,
         low: c.low ?? null,
@@ -158,7 +161,7 @@ async function save(fetched: { asset: PriceAsset; result: Fetched }[], now: numb
   );
   for (let i = 0; i < rows.length; i += PAGE) {
     const { error } = await admin.from("price_history").upsert(rows.slice(i, i + PAGE), { onConflict: "asset_id,day" });
-    if (error && hasCandleColumns && isMissingColumn(error)) {
+    if (error && withCandles && isMissingColumn(error)) {
       hasCandleColumns = false;
       return save(fetched, now); // again, closes only
     }
