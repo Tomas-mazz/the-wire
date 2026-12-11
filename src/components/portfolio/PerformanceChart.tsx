@@ -46,8 +46,6 @@ interface Props {
   liveTotal: Dec | null;
   /** Live price of the selected holding. */
   livePrice: Dec | null;
-  /** Asset page: only the selected asset's price, with no section total to go back to. */
-  assetOnly?: boolean;
 }
 
 const W = 600;
@@ -61,14 +59,7 @@ const H = 220;
  * is green when the period gained and red when it lost. Data comes from
  * /api/history; floats are used only to draw.
  */
-export default function PerformanceChart({
-  section,
-  selected,
-  onShowTotal,
-  liveTotal,
-  livePrice,
-  assetOnly = false,
-}: Props) {
+export default function PerformanceChart({ section, selected, onShowTotal, liveTotal, livePrice }: Props) {
   const t = useTranslations("Portfolio.dashboard.chart");
   const locale = useLocale();
   const gradientId = useId();
@@ -78,7 +69,6 @@ export default function PerformanceChart({
   const [assets, setAssets] = useState<Record<string, Load<ApiClose[]>>>({});
 
   useEffect(() => {
-    if (assetOnly) return;
     let cancelled = false;
     fetch(`/api/history?section=${section}`, { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
@@ -91,7 +81,7 @@ export default function PerformanceChart({
     return () => {
       cancelled = true;
     };
-  }, [section, assetOnly]);
+  }, [section]);
 
   const assetId = selected?.assetId ?? null;
   // Each holding's history is asked for once; until it arrives it shows as loading.
@@ -157,7 +147,7 @@ export default function PerformanceChart({
         <div className="min-w-0">
           <h2 id="chart-title" className="flex flex-wrap items-baseline gap-x-2 text-base font-semibold text-fg">
             {selected ? t("assetTitle", { symbol: selected.symbol }) : t("title")}
-            {selected && !assetOnly && (
+            {selected && (
               <button type="button" onClick={onShowTotal} className="text-xs font-normal text-accent hover:underline">
                 {t("showTotal")}
               </button>

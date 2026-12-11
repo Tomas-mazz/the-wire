@@ -3,7 +3,7 @@ import { dayRange, utcDay, valueSeries } from "@/domain";
 import { getActionUser } from "@/lib/auth";
 import { getTransactions, toLedger } from "@/lib/portfolio/data";
 import { isSection, SECTION_CLASSES } from "@/lib/portfolio/sections";
-import { getDailyCloses } from "@/lib/prices/history";
+import { getDailyCandles, getDailyCloses } from "@/lib/prices/history";
 import { getPriceAssets } from "@/lib/prices/service";
 
 /**
@@ -16,12 +16,16 @@ import { getPriceAssets } from "@/lib/prices/service";
  *   transaction, plus each day's money in/out (domain/history.ts).
  *   `missing` lists held assets without any price history.
  *
- * GET /api/history?asset=<asset id>
- *   → { closes: [{ day, close }] }
- *   The asset's daily closes since the user's first transaction in it.
+ * GET /api/history?asset=<asset id>[&span=long]
+ *   → { closes: [{ day, close, open?, high?, low?, volume? }] }
+ *   The asset's daily prices since the user's first transaction in it. With
+ *   span=long (the asset page, decision 136) at least the last LONG_DAYS
+ *   days, so the candles and indicators have history from before the first
+ *   buy. open/high/low/volume come when the provider and the cache have them.
  */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PRICED = ["stock", "etf", "crypto"];
+const LONG_DAYS = 730;
 
 export async function GET(request: NextRequest) {
   const user = await getActionUser();
@@ -44,9 +48,15 @@ export async function GET(request: NextRequest) {
 
     const firstDay = transactions.map((tx) => utcDay(tx.executedAt)).sort()[0];
     const assets = await getPriceAssets([...new Set(transactions.map((tx) => tx.assetId))]);
-    const closes = await getDailyCloses(assets, firstDay);
 
-    if (byAsset) return Response.json({ closes: closes.get(assetId) ?? [] }, { headers });
+    if (byAsset) {
+      if (assets.length === 0) return Response.json({ closes: [] }, { headers });
+      const longStart = utcDay(new Date(Date.now() - LONG_DAYS * 86_400_000).toISOString());
+      const fromDay = params.get("span") === "long" && longStart < firstDay ? longStart : firstDay;
+      return Response.json({ closes: await getDailyCandles(assets[0], fromDay) }, { headers });
+    }
+
+    const closes = await getDailyCloses(assets, firstDay);
 
     const today = utcDay(new Date().toISOString());
     const points = valueSeries(transactions.map(toLedger), closes, dayRange(firstDay, today));

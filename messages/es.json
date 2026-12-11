@@ -211,7 +211,19 @@
       "costBasis": "Costo",
       "realized": "G/P realizada",
       "dividends": "Dividendos",
-      "transactions": "Transacciones ({count})"
+      "transactions": "Transacciones ({count})",
+      "chart": {
+        "type": "Tipo de gráfico",
+        "candles": "Velas",
+        "line": "Línea",
+        "avgCost": "Costo prom.",
+        "buy": "Compra",
+        "sell": "Venta",
+        "legend": "A {open} · Máx {high} · Mín {low}",
+        "volume": "Vol. {volume}",
+        "noCandles": "Todavía no hay velas para este activo, así que se dibuja el cierre como línea.",
+        "hint": "Usá la rueda o pellizcá para hacer zoom y arrastrá para moverte. Las flechas marcan tus compras y ventas; la línea punteada es tu costo promedio. Gráfico de TradingView Lightweight Charts."
+      }
     },
     "assetClasses": {
       "stock": "Acción",
@@ -516,7 +528,7 @@
   },
   "Legal": {
     "title": "Aviso legal",
-    "updated": "Última actualización: 25 de noviembre de 2026",
+    "updated": "Última actualización: 11 de diciembre de 2026",
     "intro": "Qué es The Wire, de dónde salen sus números, cómo se calculan y qué pasa con tus datos.",
     "sections": {
       "advice": {
@@ -530,7 +542,7 @@
         "title": "Fuentes de precios y retrasos",
         "paragraphs": [
           "Los precios en vivo de las criptos vienen de Binance, con CoinGecko como respaldo; la cripto cotiza en USDT, que vale casi, pero no exactamente, un dólar. Los precios de acciones y ETF de EE. UU. vienen de Finnhub y pueden llegar con hasta unos 15 minutos de retraso.",
-          "El gráfico de evolución usa precios de cierre diarios de Binance (cripto) y Tiingo (acciones y ETF). Los gráficos pequeños de las tarjetas Top usan los precios del día de Binance (cripto, las últimas 24 horas) y del feed IEX de Tiingo (acciones y ETF, la última sesión). La cinta de precios al pie del portafolio muestra una lista fija de grandes empresas y criptomonedas, con precios de las mismas fuentes que tus inversiones; no es una recomendación. Al importar archivos, los precios en otras monedas se pasan a dólares con el tipo de cambio del Banco Central Europeo de ese día (a través de Frankfurter). Los logos vienen de CoinGecko (cripto) y Finnhub (acciones); tu navegador los carga directamente desde esos servicios, como cualquier imagen de la web.",
+          "El gráfico de evolución usa precios de cierre diarios de Binance (cripto) y Tiingo (acciones y ETF). La página de cada activo muestra las velas diarias (apertura, máximo, mínimo, cierre y volumen) de los últimos dos años de esos mismos dos servicios, dibujadas con TradingView Lightweight Charts (código abierto, Apache 2.0; tradingview.com). Los gráficos pequeños de las tarjetas Top usan los precios del día de Binance (cripto, las últimas 24 horas) y del feed IEX de Tiingo (acciones y ETF, la última sesión). La cinta de precios al pie del portafolio muestra una lista fija de grandes empresas y criptomonedas, con precios de las mismas fuentes que tus inversiones; no es una recomendación. Al importar archivos, los precios en otras monedas se pasan a dólares con el tipo de cambio del Banco Central Europeo de ese día (a través de Frankfurter). Los logos vienen de CoinGecko (cripto) y Finnhub (acciones); tu navegador los carga directamente desde esos servicios, como cualquier imagen de la web.",
           "Estos servicios pueden ir con retraso, estar incompletos o equivocarse, y pueden dejar de funcionar. The Wire marca los precios desactualizados, pero no puede garantizar que ningún número sea correcto."
         ]
       },

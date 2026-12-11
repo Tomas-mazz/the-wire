@@ -17,6 +17,11 @@ import { createClient } from "@/lib/supabase/server";
  * Until the migration is applied (it runs when merged to `main`) the tables
  * don't exist: closes are then kept in this server's memory instead.
  * A provider failure never breaks the chart; that asset just has fewer days.
+ *
+ * Candles (decision 136): open, high, low and volume are saved next to the
+ * close. Until their migration is applied the columns don't exist; then only
+ * closes are read and saved, and getDailyCandles asks the provider directly
+ * (kept in memory for SYNC_EVERY_MS).
  */
 
 const SYNC_EVERY_MS = 6 * 3600_000;
@@ -38,6 +43,29 @@ interface Fetched {
 
 /** Fallback while the tables don't exist (local testing before the merge). */
 const memory = new Map<string, { sync: SyncRow; closes: HistoryClose[] }>();
+
+/** False once Postgres says the candle columns don't exist yet. */
+let hasCandleColumns = true;
+/** Candles fetched straight from the provider while the columns are missing. */
+const candleMemory = new Map<string, { at: number; fromDay: string; closes: HistoryClose[] }>();
+
+const CLOSE_COLUMNS = "asset_id, day, close::text";
+const CANDLE_COLUMNS = `${CLOSE_COLUMNS}, open::text, high::text, low::text, volume::text`;
+
+/** Postgres "undefined column" (on select) or PostgREST "column not in the schema" (on write). */
+function isMissingColumn(error: { code?: string; message: string }): boolean {
+  return error.code === "42703" || error.code === "PGRST204";
+}
+
+/** A saved row → a day of prices; null columns (rows saved before candles) are left out. */
+/* eslint-disable-next-line @typescript-eslint/no-explicit-any -- rows from the untyped Supabase client */
+function toClose(row: any): HistoryClose {
+  const day: HistoryClose = { day: row.day, close: row.close };
+  if (row.open != null && row.high != null && row.low != null && row.volume != null) {
+    Object.assign(day, { open: row.open, high: row.high, low: row.low, volume: row.volume });
+  }
+  return day;
+}
 
 const isoDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 
@@ -90,17 +118,22 @@ async function readCloses(assetIds: readonly string[], fromDay: string): Promise
   for (let offset = 0; ; offset += PAGE) {
     const { data, error } = await supabase
       .from("price_history")
-      .select("asset_id, day, close::text")
+      .select(hasCandleColumns ? CANDLE_COLUMNS : CLOSE_COLUMNS)
       .in("asset_id", [...assetIds])
       .gte("day", fromDay)
       .order("asset_id")
       .order("day")
       .range(offset, offset + PAGE - 1);
+    if (error && hasCandleColumns && isMissingColumn(error)) {
+      hasCandleColumns = false;
+      return readCloses(assetIds, fromDay);
+    }
     if (error) {
       console.warn(`[history] could not read closes: ${error.message}`);
       return null;
     }
-    for (const row of data) result.get(row.asset_id)?.push({ day: row.day, close: row.close });
+    /* eslint-disable-next-line @typescript-eslint/no-explicit-any -- rows from the untyped Supabase client */
+    for (const row of data as any[]) result.get(row.asset_id)?.push(toClose(row));
     if (data.length < PAGE) return result;
   }
 }
@@ -115,10 +148,20 @@ async function save(fetched: { asset: PriceAsset; result: Fetched }[], now: numb
       day: c.day,
       close: c.close,
       source: result.source,
+      ...(hasCandleColumns && {
+        open: c.open ?? null,
+        high: c.high ?? null,
+        low: c.low ?? null,
+        volume: c.volume ?? null,
+      }),
     })),
   );
   for (let i = 0; i < rows.length; i += PAGE) {
     const { error } = await admin.from("price_history").upsert(rows.slice(i, i + PAGE), { onConflict: "asset_id,day" });
+    if (error && hasCandleColumns && isMissingColumn(error)) {
+      hasCandleColumns = false;
+      return save(fetched, now); // again, closes only
+    }
     if (error) {
       console.warn(`[history] could not save closes: ${error.message}`);
       return; // don't mark as synced, so the next view tries again
@@ -201,4 +244,30 @@ export async function getDailyCloses(
   // Reading failed: fall back to what was just fetched.
   const fresh = new Map(fetched.map(({ asset, result }) => [asset.id, result.closes.filter((c) => c.day >= fromDay)]));
   return new Map(ids.map((id) => [id, fresh.get(id) ?? []]));
+}
+
+/**
+ * One asset's days with candles for the asset page (decision 136). Normally
+ * the same cache as getDailyCloses; while the candle columns are missing (the
+ * migration runs when merged) the provider is asked directly and the answer
+ * kept in memory, so the page can still draw candles.
+ */
+export async function getDailyCandles(asset: PriceAsset, fromDay: string): Promise<HistoryClose[]> {
+  const closes = (await getDailyCloses([asset], fromDay)).get(asset.id) ?? [];
+  if (hasCandleColumns) return closes;
+
+  const now = Date.now();
+  const kept = candleMemory.get(asset.id);
+  if (kept && kept.fromDay <= fromDay && now - kept.at < SYNC_EVERY_MS) {
+    return kept.closes.filter((c) => c.day >= fromDay);
+  }
+  try {
+    const result = await fetchCloses(asset, fromDay, now);
+    if (!result || result.closes.length === 0) return closes;
+    candleMemory.set(asset.id, { at: now, fromDay, closes: result.closes });
+    return result.closes;
+  } catch (error) {
+    console.warn(`[history] ${asset.symbol} candles: ${error instanceof Error ? error.message : String(error)}`);
+    return closes;
+  }
 }

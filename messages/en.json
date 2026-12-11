@@ -211,7 +211,19 @@
       "costBasis": "Cost basis",
       "realized": "Realized P/L",
       "dividends": "Dividends",
-      "transactions": "Transactions ({count})"
+      "transactions": "Transactions ({count})",
+      "chart": {
+        "type": "Chart type",
+        "candles": "Candles",
+        "line": "Line",
+        "avgCost": "Avg. cost",
+        "buy": "Buy",
+        "sell": "Sell",
+        "legend": "O {open} · H {high} · L {low}",
+        "volume": "Vol. {volume}",
+        "noCandles": "No candles for this asset yet, so the close is drawn as a line.",
+        "hint": "Scroll or pinch to zoom, drag to move. Arrows mark your buys and sells; the dashed line is your average cost. Chart by TradingView Lightweight Charts."
+      }
     },
     "assetClasses": {
       "stock": "Stock",
@@ -516,7 +528,7 @@
   },
   "Legal": {
     "title": "Legal notice",
-    "updated": "Last updated: 25 November 2026",
+    "updated": "Last updated: 11 December 2026",
     "intro": "What The Wire is, where its numbers come from, how they are calculated and what happens with your data.",
     "sections": {
       "advice": {
@@ -530,7 +542,7 @@
         "title": "Price sources and delays",
         "paragraphs": [
           "Live crypto prices come from Binance, with CoinGecko as a backup; crypto is quoted in USDT, which is close to but not exactly one US dollar. US stock and ETF prices come from Finnhub and can be up to about 15 minutes late.",
-          "The performance chart uses daily closing prices from Binance (crypto) and Tiingo (stocks and ETFs). The small charts on the Top cards use the day's prices from Binance (crypto, the last 24 hours) and Tiingo's IEX feed (stocks and ETFs, the last session). The market tape at the bottom of the portfolio shows a fixed list of large companies and coins, priced from the same sources as your holdings; it is not a recommendation. When importing files, prices in other currencies are converted to dollars with the European Central Bank's rate for that day (through Frankfurter). Logos come from CoinGecko (crypto) and Finnhub (stocks); your browser loads them straight from those services, as with any image on the web.",
+          "The performance chart uses daily closing prices from Binance (crypto) and Tiingo (stocks and ETFs). Each asset page shows the daily candles (open, high, low, close and volume) of the last two years from the same two services, drawn with TradingView Lightweight Charts (open source, Apache 2.0; tradingview.com). The small charts on the Top cards use the day's prices from Binance (crypto, the last 24 hours) and Tiingo's IEX feed (stocks and ETFs, the last session). The market tape at the bottom of the portfolio shows a fixed list of large companies and coins, priced from the same sources as your holdings; it is not a recommendation. When importing files, prices in other currencies are converted to dollars with the European Central Bank's rate for that day (through Frankfurter). Logos come from CoinGecko (crypto) and Finnhub (stocks); your browser loads them straight from those services, as with any image on the web.",
           "These services can be late, incomplete or wrong, and can stop working. The Wire marks prices that are out of date, but it cannot guarantee that any number is correct."
         ]
       },

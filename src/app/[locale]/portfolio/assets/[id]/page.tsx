@@ -3,14 +3,14 @@ import { after, connection } from "next/server";
 import { ArrowLeft, Plus } from "lucide-react";
 import { getLocale, getTranslations } from "next-intl/server";
 import AssetLogo from "@/components/portfolio/AssetLogo";
-import AssetPriceChart from "@/components/portfolio/AssetPriceChart";
+import AssetChart, { type ChartTrade } from "@/components/portfolio/AssetChart";
 import { brandColors } from "@/components/portfolio/brandColors";
 import HoldingsTable, { holdingsFrom } from "@/components/portfolio/HoldingsTable";
 import Private from "@/components/portfolio/Private";
 import { ProjectDetailSkeleton } from "@/components/portfolio/Skeletons";
 import { card, secondaryButton, tdNumber, th } from "@/components/portfolio/styles";
 import TransactionTable from "@/components/portfolio/TransactionTable";
-import { computePosition, PortfolioError, type Position } from "@/domain";
+import { computePosition, PortfolioError, utcDay, type Position } from "@/domain";
 import { Link } from "@/i18n/navigation";
 import { requireUser } from "@/lib/auth";
 import { formatQuantity, formatUsd } from "@/lib/format";
@@ -75,6 +75,10 @@ async function AssetDetail({ id }: { id: string }) {
   const { rows, problemSymbols } = holdingsFrom(transactions);
   const perProject = positionsByProject(transactions).sort((a, b) => b.position.quantity.cmp(a.position.quantity));
   const [color] = brandColors([asset]);
+  const avgCost = rows[0]?.holding.avgCost?.toFixed() ?? null;
+  const trades: ChartTrade[] = transactions
+    .filter((tx) => tx.type === "buy" || tx.type === "sell")
+    .map((tx) => ({ day: utcDay(tx.executedAt), type: tx.type as ChartTrade["type"] }));
 
   return (
     <div className="space-y-10">
@@ -109,7 +113,15 @@ async function AssetDetail({ id }: { id: string }) {
         </section>
       )}
 
-      {priced && <AssetPriceChart assetId={asset.id} symbol={asset.symbol} price={price?.price ?? null} />}
+      {priced && (
+        <AssetChart
+          assetId={asset.id}
+          symbol={asset.symbol}
+          price={price?.price ?? null}
+          avgCost={avgCost}
+          trades={trades}
+        />
+      )}
 
       {perProject.length > 0 && (
         <section aria-labelledby="asset-projects" className="space-y-4">
