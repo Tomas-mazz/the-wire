@@ -8,20 +8,36 @@ import type { FetchLike } from "./types";
  *  - Crypto: Binance klines (public, no key), one candle per UTC day.
  *    GET /api/v3/klines?symbol=BTCUSDT&interval=1d&startTime=<ms>&limit=1000
  *    → [[openTime, open, high, low, close, volume, closeTime, …], …]
+ *    (open/high/low/close in USDT, volume in coins; decision 136)
  *  - Stocks and ETFs: Tiingo end-of-day prices (free account, personal use only).
  *    GET https://api.tiingo.com/tiingo/daily/<ticker>/prices?startDate=2026-01-01
  *    with "Authorization: Token <key>"
- *    → [{ date: "2026-11-10T00:00:00.000Z", close: 348.51, splitFactor: 1, … }]
+ *    → [{ date: "2026-11-10T00:00:00.000Z", open, high, low, close: 348.51, volume, splitFactor: 1, … }]
  *    Free plan: 50 requests per hour, 1000 per day, 500 symbols per month.
  * Finnhub's free plan has no history (its candle endpoint answers 403).
  */
 
 export const TIINGO_API = "https://api.tiingo.com/tiingo/daily";
 
-/** One closing price as exact decimal text, on a UTC day ("2026-11-20"). */
+/**
+ * One day of prices as exact decimal text, on a UTC day ("2026-11-20").
+ * `close` is always there; open, high, low and volume draw the candles on the
+ * asset page (decision 136) and are missing on rows saved before they were kept.
+ */
 export interface HistoryClose {
   day: string;
   close: string;
+  open?: string;
+  high?: string;
+  low?: string;
+  volume?: string;
+}
+
+const DECIMAL = /^\d+(\.\d+)?$/;
+/** "91000.50000000" → "91000.5"; anything that isn't a plain decimal → null. */
+function trimDecimal(text: unknown): string | null {
+  if (typeof text !== "string" || !DECIMAL.test(text)) return null;
+  return text.includes(".") ? text.replace(/\.?0+$/, "") : text;
 }
 
 const KLINE_LIMIT = 1000;
@@ -33,14 +49,15 @@ export function parseKlines(body: unknown, now: number): HistoryClose[] {
   const closes: HistoryClose[] = [];
   for (const row of body) {
     if (!Array.isArray(row)) continue;
-    const [openTime, , , , close, , closeTime] = row;
-    if (typeof openTime !== "number" || typeof close !== "string" || typeof closeTime !== "number") continue;
-    if (closeTime >= now || !/^\d+(\.\d+)?$/.test(close)) continue;
-    const text = close.includes(".") ? close.replace(/\.?0+$/, "") : close;
-    closes.push({
-      day: new Date(openTime).toISOString().slice(0, 10),
-      close: text,
-    });
+    const [openTime, open, high, low, close, volume, closeTime] = row;
+    const text = trimDecimal(close);
+    if (typeof openTime !== "number" || typeof closeTime !== "number" || text === null) continue;
+    if (closeTime >= now) continue;
+    const day: HistoryClose = { day: new Date(openTime).toISOString().slice(0, 10), close: text };
+    const [o, h, l, v] = [open, high, low, volume].map(trimDecimal);
+    // A candle is kept whole or not at all, so the chart never mixes in half a bar.
+    if (o !== null && h !== null && l !== null && v !== null) Object.assign(day, { open: o, high: h, low: l, volume: v });
+    closes.push(day);
   }
   return closes;
 }
@@ -78,11 +95,12 @@ export function tiingoTicker(symbol: string): string {
 }
 
 /**
- * Tiingo rows → split-adjusted closes. Trades are entered with today's
- * split-adjusted numbers (decision 63), so each raw close is divided by every
- * split that came after it:
+ * Tiingo rows → split-adjusted prices. Trades are entered with today's
+ * split-adjusted numbers (decision 63), so each raw price is divided by every
+ * split that came after it, and the volume (a number of shares) multiplied:
  *
- *   adjusted(d) = close(d) / Π splitFactor(later days)
+ *   adjusted(d) = price(d) / Π splitFactor(later days)     (open, high, low, close)
+ *   volume'(d)  = volume(d) × Π splitFactor(later days)
  *
  * (Tiingo's adjClose also takes dividends out, which would not match the
  * prices the user paid.) `split` is true when a split happened after the
@@ -93,16 +111,21 @@ export function parseTiingo(body: unknown): {
   split: boolean;
 } {
   if (!Array.isArray(body)) return { closes: [], split: false };
-  const rows: { day: string; close: Decimal; factor: Decimal }[] = [];
+  type Ohlcv = { open: Decimal; high: Decimal; low: Decimal; volume: Decimal };
+  const rows: { day: string; close: Decimal; factor: Decimal; candle: Ohlcv | null }[] = [];
   for (const row of body) {
-    const { date, close, splitFactor } = (row ?? {}) as Record<string, unknown>;
+    const { date, open, high, low, close, volume, splitFactor } = (row ?? {}) as Record<string, unknown>;
     const closeText = numberToDecimalText(close);
     const factorText = numberToDecimalText(splitFactor ?? 1);
     if (typeof date !== "string" || closeText === null || factorText === null || factorText === "0") continue;
+    const parts = [open, high, low, volume].map(numberToDecimalText);
     rows.push({
       day: date.slice(0, 10),
       close: new Decimal(closeText),
       factor: new Decimal(factorText),
+      candle: parts.every((p) => p !== null)
+        ? { open: new Decimal(parts[0]!), high: new Decimal(parts[1]!), low: new Decimal(parts[2]!), volume: new Decimal(parts[3]!) }
+        : null,
     });
   }
   rows.sort((a, b) => a.day.localeCompare(b.day));
@@ -110,7 +133,16 @@ export function parseTiingo(body: unknown): {
   let later = new Decimal(1);
   const closes: HistoryClose[] = new Array(rows.length);
   for (let i = rows.length - 1; i >= 0; i--) {
-    closes[i] = { day: rows[i].day, close: rows[i].close.div(later).toFixed() };
+    const { day, close, candle } = rows[i];
+    closes[i] = { day, close: close.div(later).toFixed() };
+    if (candle) {
+      Object.assign(closes[i], {
+        open: candle.open.div(later).toFixed(),
+        high: candle.high.div(later).toFixed(),
+        low: candle.low.div(later).toFixed(),
+        volume: candle.volume.times(later).toFixed(),
+      });
+    }
     later = later.times(rows[i].factor);
   }
   const split = rows.slice(1).some((r) => !r.factor.eq(1));

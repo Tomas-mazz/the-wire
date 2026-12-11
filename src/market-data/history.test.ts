@@ -24,9 +24,15 @@ describe("parseKlines", () => {
   it("keeps finished days, as exact text, and drops today's moving candle", () => {
     const body = [kline(T0, "91000.50000000"), kline(T0 + DAY, "92000.00000000"), kline(T0 + 2 * DAY, "93000.1")];
     expect(parseKlines(body, T0 + 2 * DAY + 3600_000)).toEqual([
-      { day: "2026-11-16", close: "91000.5" },
-      { day: "2026-11-17", close: "92000" },
+      { day: "2026-11-16", close: "91000.5", open: "1", high: "1", low: "1", volume: "10" },
+      { day: "2026-11-17", close: "92000", open: "1", high: "1", low: "1", volume: "10" },
     ]);
+  });
+
+  it("keeps a day's close without its candle when a candle field is broken", () => {
+    const row = kline(T0, "91000");
+    row[2] = "n/a";
+    expect(parseKlines([row], T0 + 2 * DAY)).toEqual([{ day: "2026-11-16", close: "91000" }]);
   });
 
   it("ignores anything that isn't a kline", () => {
@@ -42,7 +48,7 @@ describe("binanceDailyCloses", () => {
       (url) => (url.includes("symbol=NOPEUSDT") ? { status: 400, body: { code: -1121 } } : undefined),
     ]);
     expect(await binanceDailyCloses(fetchImpl, "BTCUSDT", "2026-11-16", T0 + 2 * DAY)).toEqual([
-      { day: "2026-11-16", close: "91000" },
+      { day: "2026-11-16", close: "91000", open: "1", high: "1", low: "1", volume: "10" },
     ]);
     expect(calls[0].url).toContain(`startTime=${T0}`);
     expect(calls[0].url).toContain("interval=1d");
@@ -88,6 +94,23 @@ describe("tiingo", () => {
       { day: "2026-06-11", close: "125.5" },
     ]);
     expect(split).toBe(true);
+  });
+
+  it("adjusts open, high and low like the close, and the volume the other way", () => {
+    const candle = (date: string, open: number, high: number, low: number, close: number, volume: number, splitFactor = 1) => ({
+      date: `${date}T00:00:00.000Z`,
+      open,
+      high,
+      low,
+      close,
+      volume,
+      splitFactor,
+    });
+    const { closes } = parseTiingo([candle("2026-06-09", 1180, 1210, 1170, 1200, 500), candle("2026-06-10", 119, 122, 118, 121, 6000, 10)]);
+    expect(closes).toEqual([
+      { day: "2026-06-09", open: "118", high: "121", low: "117", close: "120", volume: "5000" },
+      { day: "2026-06-10", open: "119", high: "122", low: "118", close: "121", volume: "6000" },
+    ]);
   });
 
   it("does not flag a split on the first row (earlier closes already account for it)", () => {

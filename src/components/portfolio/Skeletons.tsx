@@ -192,3 +192,81 @@ export async function ProjectDetailSkeleton() {
     </Loading>
   );
 }
+
+/** The candle chart's card (AssetChart) while loading: title, price, buttons and the plot. */
+function AssetChartSkeleton() {
+  return (
+    <div className="rounded-3xl border border-line bg-surface p-5" aria-hidden="true">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <div className={`${bone} h-4 w-32`} />
+          <div className={`${bone} mt-2 h-7 w-40`} />
+          <div className={`${bone} mt-2 h-3 w-52`} />
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <div className={`${bone} h-7 w-28 rounded-xl`} />
+          <div className={`${bone} h-7 w-28 rounded-xl`} />
+          <div className={`${bone} h-7 w-36 rounded-xl`} />
+        </div>
+      </div>
+      <div className={`${bone} mt-4 h-[380px] w-full rounded-xl`} />
+      <div className={`${bone} mt-3 h-3 w-2/3`} />
+    </div>
+  );
+}
+
+/** Logo circle, name and "SYMBOL · class" of an asset while loading. */
+function AssetTitleSkeleton({ large = false }: { large?: boolean }) {
+  return (
+    <div className="flex items-center gap-3" aria-hidden="true">
+      <div className={`${bone} size-8 shrink-0 rounded-full`} />
+      <div>
+        <div className={`${bone} ${large ? "h-7 w-48" : "h-5 w-36"}`} />
+        <div className={`${bone} mt-2 h-3 w-24`} />
+      </div>
+    </div>
+  );
+}
+
+/** Analysis tab while loading: real title and intro, then chips, the asset and its chart. */
+export async function AnalysisSkeleton() {
+  const t = await getTranslations("Portfolio");
+  return (
+    <Loading className="space-y-6">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h2 className="text-2xl font-bold text-fg">{t("analysis.title")}</h2>
+          <p className="mt-1 max-w-2xl text-sm text-muted">{t("analysis.intro")}</p>
+        </div>
+        <div className={`${bone} h-10 w-40 rounded-xl`} aria-hidden="true" />
+      </div>
+      <div className="flex flex-wrap items-center gap-2" aria-hidden="true">
+        <div className={`${bone} h-3 w-16`} />
+        <div className="w-8" />
+        {[14, 12, 16].map((w) => (
+          <div key={w} className={`${bone} h-7 rounded-full`} style={{ width: `${w * 4}px` }} />
+        ))}
+      </div>
+      <AssetTitleSkeleton />
+      <AssetChartSkeleton />
+    </Loading>
+  );
+}
+
+/** One asset's page while loading: back link, name, position, chart, projects and transactions. */
+export async function AssetSkeleton() {
+  return (
+    <Loading className="space-y-10">
+      <div aria-hidden="true">
+        <div className={`${bone} h-3.5 w-24`} />
+        <div className="mt-4">
+          <AssetTitleSkeleton large />
+        </div>
+      </div>
+      <TableSkeleton rows={1} columns={7} />
+      <AssetChartSkeleton />
+      <TableSkeleton rows={2} columns={6} />
+      <TableSkeleton rows={4} columns={6} />
+    </Loading>
+  );
+}

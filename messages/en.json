@@ -62,6 +62,7 @@
       "overview": "Overview",
       "crypto": "Crypto",
       "stocks": "Stocks",
+      "analysis": "Analysis",
       "projects": "Projects",
       "transactions": "Transactions"
     },
@@ -201,6 +202,64 @@
         "not_found": "This asset no longer exists.",
         "save_failed": "Could not save. Try again."
       }
+    },
+    "asset": {
+      "notFound": "This asset is not in your transactions.",
+      "back": "Back to the overview",
+      "position": "Your position",
+      "byProject": "By project",
+      "project": "Project",
+      "costBasis": "Cost basis",
+      "realized": "Realized P/L",
+      "dividends": "Dividends",
+      "transactions": "Transactions ({count})",
+      "chart": {
+        "type": "Chart type",
+        "candles": "Candles",
+        "line": "Line",
+        "avgCost": "Avg. cost",
+        "buy": "Buy",
+        "sell": "Sell",
+        "legend": "O {open} · H {high} · L {low}",
+        "volume": "Vol. {volume}",
+        "noCandles": "No candles for this asset yet, so the close is drawn as a line.",
+        "hint": "Scroll or pinch to zoom, drag to move. Arrows mark your buys and sells; the dashed line is your average cost. Chart by TradingView Lightweight Charts.",
+        "frame": "Time frame",
+        "frames": {
+          "1h": "1H",
+          "1d": "1D",
+          "1w": "1W"
+        },
+        "weekOf": "Week of {date}",
+        "noData": "No prices for this time frame yet.",
+        "hourlyNote": "Hourly candles: about 6 weeks for crypto and 3 months of market hours for stocks."
+      }
+    },
+    "analysis": {
+      "title": "Analysis",
+      "intro": "Charts of your holdings and of any asset you want to follow. For learning and your own records, not advice.",
+      "empty": "Nothing to chart yet. Add a transaction, or add any asset to follow with \"Add asset\".",
+      "pickLabel": "Assets to chart",
+      "yours": "Yours",
+      "watching": "Watching",
+      "remove": "Stop watching {symbol}",
+      "position": "Your position",
+      "add": "Add asset",
+      "searchPlaceholder": "Search a stock, ETF or coin",
+      "close": "Close search",
+      "noResults": "No results.",
+      "searching": "Searching…",
+      "classes": {
+        "stock": "Stock",
+        "etf": "ETF",
+        "crypto": "Crypto"
+      },
+      "errors": {
+        "unauthorized": "Your session ended. Sign in again.",
+        "invalid": "That asset can't be added.",
+        "save_failed": "Could not save. Try again."
+      },
+      "disclaimer": "Charts show past prices from third parties. They are information, not a prediction or a recommendation."
     },
     "assetClasses": {
       "stock": "Stock",
@@ -505,7 +564,7 @@
   },
   "Legal": {
     "title": "Legal notice",
-    "updated": "Last updated: 25 November 2026",
+    "updated": "Last updated: 11 December 2026",
     "intro": "What The Wire is, where its numbers come from, how they are calculated and what happens with your data.",
     "sections": {
       "advice": {
@@ -519,7 +578,7 @@
         "title": "Price sources and delays",
         "paragraphs": [
           "Live crypto prices come from Binance, with CoinGecko as a backup; crypto is quoted in USDT, which is close to but not exactly one US dollar. US stock and ETF prices come from Finnhub and can be up to about 15 minutes late.",
-          "The performance chart uses daily closing prices from Binance (crypto) and Tiingo (stocks and ETFs). The small charts on the Top cards use the day's prices from Binance (crypto, the last 24 hours) and Tiingo's IEX feed (stocks and ETFs, the last session). The market tape at the bottom of the portfolio shows a fixed list of large companies and coins, priced from the same sources as your holdings; it is not a recommendation. When importing files, prices in other currencies are converted to dollars with the European Central Bank's rate for that day (through Frankfurter). Logos come from CoinGecko (crypto) and Finnhub (stocks); your browser loads them straight from those services, as with any image on the web.",
+          "The performance chart uses daily closing prices from Binance (crypto) and Tiingo (stocks and ETFs). Each asset page shows the daily candles (open, high, low, close and volume) of the last two years from the same two services, drawn with TradingView Lightweight Charts (open source, Apache 2.0; tradingview.com). The small charts on the Top cards use the day's prices from Binance (crypto, the last 24 hours) and Tiingo's IEX feed (stocks and ETFs, the last session). The market tape at the bottom of the portfolio shows a fixed list of large companies and coins, priced from the same sources as your holdings; it is not a recommendation. When importing files, prices in other currencies are converted to dollars with the European Central Bank's rate for that day (through Frankfurter). Logos come from CoinGecko (crypto) and Finnhub (stocks); your browser loads them straight from those services, as with any image on the web.",
           "These services can be late, incomplete or wrong, and can stop working. The Wire marks prices that are out of date, but it cannot guarantee that any number is correct."
         ]
       },
@@ -536,7 +595,7 @@
       "privacy": {
         "title": "Your data and privacy",
         "paragraphs": [
-          "What is stored: your email address (to send the sign-in link), your projects and transactions, and your settings (language, country and time zone). The data lives in a Supabase database with access rules so that each person can only see their own; the site runs on Vercel.",
+          "What is stored: your email address (to send the sign-in link), your projects and transactions, the assets you follow in Analysis, and your settings (language, country and time zone). The data lives in a Supabase database with access rules so that each person can only see their own; the site runs on Vercel.",
           "Your data is not sold, shared or used for ads, and there is no tracking or analytics. Price services only receive ticker symbols such as BTC or AAPL, never anything about you.",
           "In your browser The Wire keeps a session cookie to keep you signed in, a language cookie for up to a year, and your \"Hide amounts\" choice in local storage.",
           "You can download all your transactions at any time with \"Export CSV\" on the Transactions tab, and edit or delete them in the app."
